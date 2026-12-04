@@ -1,9 +1,9 @@
 using Aptabase.Features.Authentication;
+using Aptabase.Data;
 using Aptabase.Features.Stats;
 using Dapper;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Text.Json;
 
 namespace Aptabase.Features.Notification;
 
@@ -20,19 +20,27 @@ public class AlertSettingsDto
     public bool TelegramEnabled { get; set; }
     public bool NotifyCriticalErrors { get; set; } = true;
     public bool NotifyDailySummary { get; set; } = true;
+
+    /// <summary>When true (default), the app inherits the global alert configuration.</summary>
+    public bool UseGlobal { get; set; } = true;
 }
 
 [ApiController, IsAuthenticated, HasReadAccessToApp]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class AlertsController(NpgsqlDataSource dataSource, IHttpClientFactory httpClientFactory, ILogger<AlertsController> logger) : Controller
+public class AlertsController(NpgsqlDataSource dataSource, IDbContext db, AlertSender alertSender) : Controller
 {
     private readonly NpgsqlDataSource _dataSource = dataSource;
-    private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
-    private readonly ILogger<AlertsController> _logger = logger;
+    private readonly IDbContext _db = db;
+    private readonly AlertSender _alertSender = alertSender;
+
+    /// <summary>Alert settings hold shared secrets, so only the app owner may create, change or test them.</summary>
+    private async Task<bool> CanWriteAsync(string appId) =>
+        await _db.HasWriteAccessToApp(appId, HttpContext.GetCurrentUserIdentity(), HttpContext.RequestAborted);
 
     [HttpGet("/api/apps/{appId}/alerts")]
     public async Task<IActionResult> GetAlerts([FromRoute] string appId)
     {
+        if (!await CanWriteAsync(appId)) return Forbid();
         await using var conn = await _dataSource.OpenConnectionAsync();
         const string sql = @"
             SELECT app_id as AppId,
@@ -45,7 +53,8 @@ public class AlertsController(NpgsqlDataSource dataSource, IHttpClientFactory ht
                    telegram_chat_id as TelegramChatId,
                    telegram_enabled as TelegramEnabled,
                    notify_critical_errors as NotifyCriticalErrors,
-                   notify_daily_summary as NotifyDailySummary
+                   notify_daily_summary as NotifyDailySummary,
+                   use_global as UseGlobal
             FROM app_alert_settings
             WHERE app_id = @appId";
 
@@ -56,14 +65,17 @@ public class AlertsController(NpgsqlDataSource dataSource, IHttpClientFactory ht
     [HttpPut("/api/apps/{appId}/alerts")]
     public async Task<IActionResult> SaveAlerts([FromRoute] string appId, [FromBody] AlertSettingsDto body)
     {
+        if (!await CanWriteAsync(appId)) return Forbid();
         await using var conn = await _dataSource.OpenConnectionAsync();
         const string sql = @"
             INSERT INTO app_alert_settings (
                 app_id, whatsgo_url, whatsgo_instance, whatsgo_token, whatsgo_phone, whatsgo_enabled,
-                telegram_bot_token, telegram_chat_id, telegram_enabled, notify_critical_errors, notify_daily_summary, updated_at
+                telegram_bot_token, telegram_chat_id, telegram_enabled, notify_critical_errors, notify_daily_summary,
+                use_global, updated_at
             ) VALUES (
                 @appId, @WhatsGoUrl, @WhatsGoInstance, @WhatsGoToken, @WhatsGoPhone, @WhatsGoEnabled,
-                @TelegramBotToken, @TelegramChatId, @TelegramEnabled, @NotifyCriticalErrors, @NotifyDailySummary, NOW()
+                @TelegramBotToken, @TelegramChatId, @TelegramEnabled, @NotifyCriticalErrors, @NotifyDailySummary,
+                @UseGlobal, NOW()
             )
             ON CONFLICT (app_id) DO UPDATE SET
                 whatsgo_url = EXCLUDED.whatsgo_url,
@@ -76,9 +88,11 @@ public class AlertsController(NpgsqlDataSource dataSource, IHttpClientFactory ht
                 telegram_enabled = EXCLUDED.telegram_enabled,
                 notify_critical_errors = EXCLUDED.notify_critical_errors,
                 notify_daily_summary = EXCLUDED.notify_daily_summary,
+                use_global = EXCLUDED.use_global,
                 updated_at = NOW()";
 
-        await conn.ExecuteAsync(sql, new {
+        await conn.ExecuteAsync(sql, new
+        {
             appId,
             body.WhatsGoUrl,
             body.WhatsGoInstance,
@@ -89,7 +103,8 @@ public class AlertsController(NpgsqlDataSource dataSource, IHttpClientFactory ht
             body.TelegramChatId,
             body.TelegramEnabled,
             body.NotifyCriticalErrors,
-            body.NotifyDailySummary
+            body.NotifyDailySummary,
+            body.UseGlobal
         });
 
         return Ok(new { success = true, message = "Configurações de alerta salvas com sucesso!" });
@@ -98,125 +113,50 @@ public class AlertsController(NpgsqlDataSource dataSource, IHttpClientFactory ht
     [HttpPost("/api/apps/{appId}/alerts/test-whatsgo")]
     public async Task<IActionResult> TestWhatsGo([FromRoute] string appId, [FromBody] AlertSettingsDto body)
     {
+        if (!await CanWriteAsync(appId)) return Forbid();
         if (string.IsNullOrWhiteSpace(body.WhatsGoUrl) || string.IsNullOrWhiteSpace(body.WhatsGoPhone))
         {
             return BadRequest(new { success = false, message = "URL da API do WhatsGo e Telefone de destino são obrigatórios." });
         }
 
-        try
+        var token = body.WhatsGoToken;
+        if (string.IsNullOrWhiteSpace(token))
         {
-            var client = _httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(15);
-
-            var baseUrl = body.WhatsGoUrl.Trim().TrimEnd('/');
-            var instance = string.IsNullOrWhiteSpace(body.WhatsGoInstance) ? "default" : body.WhatsGoInstance.Trim();
-            var phone = body.WhatsGoPhone.Replace("+", "").Replace(" ", "").Replace("-", "").Replace("(", "").Replace(")", "").Trim();
-            var token = body.WhatsGoToken?.Trim().Trim('"', '\'');
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                await using var conn = await _dataSource.OpenConnectionAsync();
-                token = await conn.QuerySingleOrDefaultAsync<string>("SELECT whatsgo_token FROM app_alert_settings WHERE app_id = @appId", new { appId });
-                token = token?.Trim().Trim('"', '\'');
-            }
-
-            var endpoint = $"{baseUrl}/v1/message/sendText";
-            var messageContent = "🔔 *Aptabase - Teste de Alerta WhatsGo*\n\nConexão com a API do WhatsGo realizada com sucesso!\nVocê receberá notificações instantâneas sobre erros críticos e o resumo diário de telemetria.";
-
-            var payload = new
-            {
-                instance = instance,
-                to = phone,
-                text = messageContent
-            };
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            if (!string.IsNullOrWhiteSpace(token))
-            {
-                request.Headers.TryAddWithoutValidation("X-API-Key", token);
-            }
-            request.Content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json");
-
-            var response = await client.SendAsync(request);
-            var responseText = await response.Content.ReadAsStringAsync();
-
-            _logger.LogInformation("WhatsGo test to {Endpoint}: Status={StatusCode}, Body={Body}", endpoint, response.StatusCode, responseText);
-
-            if (response.IsSuccessStatusCode)
-            {
-                return Ok(new { success = true, message = "Mensagem de teste enviada com sucesso para o WhatsApp!" });
-            }
-
-            return BadRequest(new { success = false, message = $"WhatsGo API retornou status {(int)response.StatusCode}: {responseText}" });
+            await using var conn = await _dataSource.OpenConnectionAsync();
+            token = await conn.QuerySingleOrDefaultAsync<string>(
+                "SELECT whatsgo_token FROM app_alert_settings WHERE app_id = @appId", new { appId });
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Erro ao enviar mensagem de teste pelo WhatsGo");
-            return BadRequest(new { success = false, message = $"Falha na conexão com WhatsGo: {ex.Message}" });
-        }
+
+        var message = "🔔 *Aptabase - Teste de Alerta WhatsGo*\n\n" +
+                      "Conexão com a API do WhatsGo realizada com sucesso!\n" +
+                      "Você receberá notificações instantâneas sobre erros críticos e o resumo diário de telemetria.";
+
+        var result = await _alertSender.SendWhatsGoAsync(
+            body.WhatsGoUrl, body.WhatsGoInstance, token, body.WhatsGoPhone, message, HttpContext.RequestAborted);
+
+        return result.Success
+            ? Ok(new { success = true, message = result.Message })
+            : BadRequest(new { success = false, message = result.Message });
     }
 
     [HttpPost("/api/apps/{appId}/alerts/test-telegram")]
     public async Task<IActionResult> TestTelegram([FromRoute] string appId, [FromBody] AlertSettingsDto body)
     {
+        if (!await CanWriteAsync(appId)) return Forbid();
         if (string.IsNullOrWhiteSpace(body.TelegramBotToken) || string.IsNullOrWhiteSpace(body.TelegramChatId))
         {
             return BadRequest(new { success = false, message = "Token do Bot e Chat ID do Telegram são obrigatórios." });
         }
 
-        try
-        {
-            var client = _httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(30);
+        var message = "🔔 <b>Aptabase - Teste de Alerta Telegram</b>\n\n" +
+                      "Conexão com o Bot do Telegram realizada com sucesso!\n" +
+                      "Você receberá notificações instantâneas sobre erros críticos e o resumo diário de telemetria.";
 
-            var rawToken = body.TelegramBotToken.Trim();
-            var cleanToken = rawToken.StartsWith("bot", StringComparison.OrdinalIgnoreCase) ? rawToken[3..] : rawToken;
-            var chatId = body.TelegramChatId.Trim();
+        var result = await _alertSender.SendTelegramAsync(
+            body.TelegramBotToken, body.TelegramChatId, message, HttpContext.RequestAborted);
 
-            var endpoint = $"https://api.telegram.org/bot{cleanToken}/sendMessage";
-            var payload = new
-            {
-                chat_id = chatId,
-                text = "🔔 <b>Aptabase - Teste de Alerta Telegram</b>\n\nConexão com o Bot do Telegram realizada com sucesso!\nVocê receberá notificações instantâneas sobre erros críticos e o resumo diário de telemetria.",
-                parse_mode = "HTML"
-            };
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json");
-
-            var response = await client.SendAsync(request);
-            var responseText = await response.Content.ReadAsStringAsync();
-
-            _logger.LogInformation("Telegram test response: Status={StatusCode}, Body={Body}", response.StatusCode, responseText);
-
-            try
-            {
-                using var jsonDoc = JsonDocument.Parse(responseText);
-                if (jsonDoc.RootElement.TryGetProperty("ok", out var okProp) && okProp.GetBoolean())
-                {
-                    return Ok(new { success = true, message = "Mensagem de teste enviada com sucesso para o Telegram!" });
-                }
-
-                if (jsonDoc.RootElement.TryGetProperty("description", out var descProp))
-                {
-                    return BadRequest(new { success = false, message = $"Telegram API recusou o envio: {descProp.GetString()}" });
-                }
-            }
-            catch
-            {
-                // fallback
-            }
-
-            if (response.IsSuccessStatusCode)
-            {
-                return Ok(new { success = true, message = "Mensagem de teste enviada com sucesso para o Telegram!" });
-            }
-
-            return BadRequest(new { success = false, message = $"Telegram API retornou status {(int)response.StatusCode}: {responseText}" });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Erro ao enviar mensagem de teste pelo Telegram");
-            return BadRequest(new { success = false, message = $"Falha na conexão com Telegram: {ex.Message}" });
-        }
+        return result.Success
+            ? Ok(new { success = true, message = result.Message })
+            : BadRequest(new { success = false, message = result.Message });
     }
 }

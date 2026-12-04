@@ -6,6 +6,41 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v2.8.7] - 04/12/2026
+
+### 🛠️ Correções
+- **Métricas de Dispositivos honestas**: novo endpoint `/_stats/top-devices-detailed` + `top_devices__v2.liquid` mostram, por modelo normalizado, **Dispositivos**, **Sessões** e **Eventos** em colunas separadas. O card deixa de exibir sessões sob o rótulo "Dispositivos".
+- **Filtro por dispositivo funcional**: `deviceModel` passou a ser lido por `TopNDataContainer`, `KeyMetrics`, `MainChartWidget`, `useTopEventPropsQuery` e `useTopEventsQuery`; chip de filtro adicionado em `CurrentFilters`.
+- **Normalização de modelo** no agrupamento (`top_n__v2`), evitando duplicatas como "Motorola moto g35 5G" e "Motorola - Moto G35 5G".
+- **Removida a métrica fabricada "Novos Usuários"** (era `Math.round(users * 0.4)`) do card e do gráfico.
+- **`CloneToPreviousInterval`** agora preserva `DeviceModel` no período anterior.
+- **`top_props__v2`**: mantida a agregação combinada de `string_props`/`numeric_props`, com filtro de `device_model` normalizado e `LIMIT` de proteção (5000 grupos).
+- **`top_n__v2`**: `LIMIT 100` + `max_bytes_before_external_group_by` para limitar memória em grupos de alta cardinalidade.
+- **`key_metrics__v2`**: corrigido denominador de “Usuários Diários” para `dias + 1` (antes, intervalos de N dias dividiam por N-1 e inflavam a média).
+- **`sessions_live_v1`** recriada com `device_model`.
+
+### 🔔 Alertas Globais
+- Migration `0019_AddGlobalAlertSettings`: tabela singleton `platform_alert_settings` + coluna `app_alert_settings.use_global`.
+- Endpoints `GET/PUT /api/alerts/global` e testes de WhatsGo/Telegram; a configuração global vale para todos os aplicativos e cada app pode optar por configuração própria. Apps com configuração já existente permanecem usando a própria (`use_global = false` por padrão), evitando desligar alertas ao migrar. Apenas o proprietário da instância acessa esses endpoints.
+- `AlertBackgroundService` resolve global → override por app em uma única consulta (LEFT JOIN), sem N consultas por ciclo.
+- UI: aba "Alertas Globais" e switch "Usar configuração global" em "Alertas e Notificações".
+- `AlertSender` centraliza o transporte WhatsGo/Telegram (sem duplicação entre serviço e controllers).
+- **Segurança**: credenciais de alerta (globais e por app) agora só podem ser lidas/alteradas pelo proprietário do app/instância; usuários com compartilhamento somente leitura recebem `403` (antes podiam ler e sobrescrever tokens).
+- **Dependência**: pin de `System.Security.Cryptography.Pkcs` em `10.0.15` para eliminar os avisos NU1902/NU1903 (GHSA-2fmv-rv2c-59x7 e GHSA-846f-f764-76mx) vindos da versão transitiva `10.0.0`.
+
+### 🧩 Identidade de Dispositivos (`install_id`)
+- **Contrato novo `install_id`**: resolvido na borda e persistido na coluna física `events.install_id` (migration `0008`), em vez de `JSONExtractString` sobre `string_props` em cada consulta. A cascata é `install_id` → `Código do Dispositivo` → `device_id`/`DeviceId` → `user_id`, mantendo compatibilidade com eventos históricos.
+- **Clientes atualizados**: PlayMax v7 (Java), Max Vision (Kotlin), PlayMax Native (Kotlin) e PlayMax Linux (Node.js) passam a enviar `install_id` estável (Android ID / machine-id com hash); Pay_Hub backend envia o `install_id` do host. `session_id` continua sendo por sessão.
+- **Correções de contrato nos clientes**: Max Vision e PlayMax Native passaram a enviar `systemProps` (antes `systemProperties`), `appBuildNumber` como string e `timestamp` ISO-8601 (antes epoch em milissegundos), fazendo os eventos voltarem a ser aceitos e indexados corretamente.
+
+### 🗓️ Retenção
+- Retenção padrão de **90 dias** (`EVENTS_RETENTION_DAYS`, configurável), aplicada na TTL das linhas e das tabelas `events`/`error_events` na inicialização.
+
+### 📊 Métricas de Código
+- **Total**: **28.482 linhas** de código em **366 arquivos-fonte** (`155` `.cs` · `173` `.tsx` · `33` `.ts` · `5` `.css`).
+
+---
+
 ## [v2.8.6] - 28/11/2026
 
 ### 🛠️ Correções

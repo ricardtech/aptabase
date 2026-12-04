@@ -1,15 +1,14 @@
 import { LineChart } from "@features/analytics/dashboard/LineChart";
 import { useChartColors } from "@features/theme";
-import { QueryObserverResult, RefetchOptions } from "@tanstack/react-query";
+import type { QueryObserverResult, RefetchOptions } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { PeriodicStats } from "../query";
+import type { PeriodicStats } from "../query";
 
 type Props = {
   hasPartialData: boolean;
   labels: string[];
-  activeMetric: "users" | "new-users" | "sessions" | "events";
+  activeMetric: "users" | "sessions" | "events";
   users: number[];
-  newUsers?: number[];
   sessions: number[];
   events: number[];
   granularity: "hour" | "day" | "month";
@@ -39,9 +38,6 @@ const labels = {
   "users-hour": "Usuários",
   "users-day": "Usuários",
   "users-month": "Usuários Diários",
-  "new-users-hour": "Novos Usuários",
-  "new-users-day": "Novos Usuários",
-  "new-users-month": "Novos Usuários",
 };
 
 export function MetricsChart(props: Props) {
@@ -49,12 +45,9 @@ export function MetricsChart(props: Props) {
   const label = labels[`${props.activeMetric}-${props.granularity}`] ?? "";
 
   const datasets = useMemo(() => {
-    const data =
-      props.activeMetric === "new-users"
-        ? props.newUsers || props.users.map((u) => Math.round(u * 0.4))
-        : props[props.activeMetric];
+    const data = props[props.activeMetric];
 
-    const color = props.activeMetric === "new-users" ? "#10b981" : colors.primary;
+    const color = colors.primary;
 
     return [
       {
@@ -64,7 +57,7 @@ export function MetricsChart(props: Props) {
         color,
       },
     ];
-  }, [props.activeMetric, props.hasPartialData, props.users, props.newUsers, props.sessions, props.events, colors.primary, label]);
+  }, [props.activeMetric, props.hasPartialData, props.users, props.sessions, props.events, colors.primary, label]);
 
   return (
     <LineChart

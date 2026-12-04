@@ -4,7 +4,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using System.Collections.Concurrent;
-using System.Text.Json;
 
 namespace Aptabase.Features.Notification;
 
@@ -16,12 +15,13 @@ public class AlertAppSettingRow
     public string? WhatsGoInstance { get; set; }
     public string? WhatsGoToken { get; set; }
     public string? WhatsGoPhone { get; set; }
-    public bool WhatsGoEnabled { get; set; }
+    public bool? WhatsGoEnabled { get; set; }
     public string? TelegramBotToken { get; set; }
     public string? TelegramChatId { get; set; }
-    public bool TelegramEnabled { get; set; }
-    public bool NotifyCriticalErrors { get; set; }
-    public bool NotifyDailySummary { get; set; }
+    public bool? TelegramEnabled { get; set; }
+    public bool? NotifyCriticalErrors { get; set; }
+    public bool? NotifyDailySummary { get; set; }
+    public bool? UseGlobal { get; set; }
 }
 
 public class ErrorItemRow
@@ -39,14 +39,30 @@ public class ErrorItemRow
     public string? Severity { get; set; }
 }
 
+/// <summary>Resolved alert channels for one app, after global/app precedence is applied.</summary>
+public sealed record ResolvedAlertConfig(
+    bool WhatsGoEnabled,
+    string? WhatsGoUrl,
+    string? WhatsGoInstance,
+    string? WhatsGoToken,
+    string? WhatsGoPhone,
+    bool TelegramEnabled,
+    string? TelegramBotToken,
+    string? TelegramChatId,
+    bool NotifyCriticalErrors,
+    bool NotifyDailySummary)
+{
+    public bool HasChannel => WhatsGoEnabled || TelegramEnabled;
+}
+
 public class AlertBackgroundService(
     IServiceScopeFactory scopeFactory,
-    IHttpClientFactory httpClientFactory,
+    AlertSender alertSender,
     ILogger<AlertBackgroundService> logger
 ) : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
-    private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
+    private readonly AlertSender _alertSender = alertSender;
     private readonly ILogger<AlertBackgroundService> _logger = logger;
     private static readonly ConcurrentDictionary<string, DateTime> _lastAlertSent = new();
     private static DateTime _lastDailySummarySentDate = DateTime.MinValue;
@@ -71,6 +87,48 @@ public class AlertBackgroundService(
         }
     }
 
+    private async Task<ResolvedAlertConfig?> LoadGlobalConfigAsync(NpgsqlConnection conn, CancellationToken cancellationToken)
+    {
+        const string sql = @"
+            SELECT whatsgo_url as WhatsGoUrl, whatsgo_instance as WhatsGoInstance,
+                   whatsgo_token as WhatsGoToken, whatsgo_phone as WhatsGoPhone,
+                   whatsgo_enabled as WhatsGoEnabled, telegram_bot_token as TelegramBotToken,
+                   telegram_chat_id as TelegramChatId, telegram_enabled as TelegramEnabled,
+                   notify_critical_errors as NotifyCriticalErrors,
+                   notify_daily_summary as NotifyDailySummary
+            FROM platform_alert_settings
+            WHERE id = 1";
+
+        var global = await conn.QuerySingleOrDefaultAsync<AlertAppSettingRow>(sql);
+        return global is null ? null : Resolve(global);
+    }
+
+    private static ResolvedAlertConfig Resolve(AlertAppSettingRow row) => new(
+        row.WhatsGoEnabled ?? false,
+        row.WhatsGoUrl,
+        row.WhatsGoInstance,
+        row.WhatsGoToken,
+        row.WhatsGoPhone,
+        row.TelegramEnabled ?? false,
+        row.TelegramBotToken,
+        row.TelegramChatId,
+        row.NotifyCriticalErrors ?? true,
+        row.NotifyDailySummary ?? true);
+
+    /// <summary>
+    /// Global settings are the default. An app only uses its own row when it explicitly opts out
+    /// (app_alert_settings.use_global = false).
+    /// </summary>
+    private static ResolvedAlertConfig Resolve(AlertAppSettingRow app, ResolvedAlertConfig? global)
+    {
+        if ((app.UseGlobal ?? true) && global is not null)
+        {
+            return global;
+        }
+
+        return Resolve(app);
+    }
+
     private async Task ProcessAlertsAsync(CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
@@ -78,25 +136,33 @@ public class AlertBackgroundService(
         var queryClient = scope.ServiceProvider.GetRequiredService<IQueryClient>();
 
         await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
+        var global = await LoadGlobalConfigAsync(conn, cancellationToken);
+
         const string sql = @"
-            SELECT s.app_id as AppId, a.name as AppName,
+            SELECT a.id as AppId, a.name as AppName,
                    s.whatsgo_url as WhatsGoUrl, s.whatsgo_instance as WhatsGoInstance,
                    s.whatsgo_token as WhatsGoToken, s.whatsgo_phone as WhatsGoPhone,
                    s.whatsgo_enabled as WhatsGoEnabled, s.telegram_bot_token as TelegramBotToken,
                    s.telegram_chat_id as TelegramChatId, s.telegram_enabled as TelegramEnabled,
-                   s.notify_critical_errors as NotifyCriticalErrors
-            FROM app_alert_settings s
-            INNER JOIN apps a ON a.id = s.app_id
-            WHERE (s.whatsgo_enabled = TRUE OR s.telegram_enabled = TRUE)
-              AND s.notify_critical_errors = TRUE
-              AND a.deleted_at IS NULL";
+                   s.notify_critical_errors as NotifyCriticalErrors,
+                   s.notify_daily_summary as NotifyDailySummary,
+                   s.use_global as UseGlobal
+            FROM apps a
+            LEFT JOIN app_alert_settings s ON s.app_id = a.id
+            WHERE a.deleted_at IS NULL";
 
-        var settingsList = await conn.QueryAsync<AlertAppSettingRow>(sql);
+        var apps = await conn.QueryAsync<AlertAppSettingRow>(sql);
 
-        foreach (var s in settingsList)
+        foreach (var app in apps)
         {
-            string appId = s.AppId;
-            string appName = s.AppName;
+            var config = Resolve(app, global);
+            if (!config.HasChannel || !config.NotifyCriticalErrors)
+            {
+                continue;
+            }
+
+            var appId = app.AppId;
+            var appName = string.IsNullOrWhiteSpace(app.AppName) ? appId : app.AppName;
 
             try
             {
@@ -109,46 +175,39 @@ public class AlertBackgroundService(
                 }, cancellationToken);
 
                 var errorList = errors.ToList();
-                if (errorList.Count > 0)
+                if (errorList.Count == 0)
                 {
-                    string dedupeKey = $"{appId}_{errorList.Count}_{errorList.First().ErrorType}";
-                    if (_lastAlertSent.TryGetValue(dedupeKey, out var lastSent) && (DateTime.UtcNow - lastSent).TotalMinutes < 15)
-                    {
-                        continue;
-                    }
-
-                    _lastAlertSent[dedupeKey] = DateTime.UtcNow;
-
-                    var firstErr = errorList.First();
-                    string errType = firstErr.ErrorType ?? "Erro de Aplicativo";
-                    string errMessage = firstErr.ErrorMessage ?? "Falha detectada no aplicativo.";
-
-                    var brTime = DateTime.UtcNow.AddHours(-3);
-
-                    string whatsGoText = $"🚨 *ALERTA DE ERRO NO APP: {appName}*\n\n" +
-                                         $"*Tipo:* `{errType}`\n" +
-                                         $"*Mensagem:* {errMessage}\n" +
-                                         $"*Ocorrências recentes:* {errorList.Count} nos últimos 10 min.\n" +
-                                         $"*Data/Hora:* {brTime:dd/MM/yyyy HH:mm:ss} (Horário de Brasília)\n\n" +
-                                         $"Acesse seu painel Aptabase para mais detalhes.";
-
-                    string telegramText = $"🚨 <b>ALERTA DE ERRO NO APP: {appName}</b>\n\n" +
-                                          $"<b>Tipo:</b> <code>{errType}</code>\n" +
-                                          $"<b>Mensagem:</b> {errMessage}\n" +
-                                          $"<b>Ocorrências recentes:</b> {errorList.Count} nos últimos 10 min.\n" +
-                                          $"<b>Data/Hora:</b> {brTime:dd/MM/yyyy HH:mm:ss} (Horário de Brasília)\n\n" +
-                                          $"Acesse seu painel Aptabase para mais detalhes.";
-
-                    if (s.WhatsGoEnabled && !string.IsNullOrWhiteSpace(s.WhatsGoUrl) && !string.IsNullOrWhiteSpace(s.WhatsGoPhone))
-                    {
-                        await SendWhatsGoAsync(s.WhatsGoUrl, s.WhatsGoInstance, s.WhatsGoToken, s.WhatsGoPhone, whatsGoText);
-                    }
-
-                    if (s.TelegramEnabled && !string.IsNullOrWhiteSpace(s.TelegramBotToken) && !string.IsNullOrWhiteSpace(s.TelegramChatId))
-                    {
-                        await SendTelegramAsync(s.TelegramBotToken, s.TelegramChatId, telegramText);
-                    }
+                    continue;
                 }
+
+                string dedupeKey = $"{appId}_{errorList.Count}_{errorList.First().ErrorType}";
+                if (_lastAlertSent.TryGetValue(dedupeKey, out var lastSent) && (DateTime.UtcNow - lastSent).TotalMinutes < 15)
+                {
+                    continue;
+                }
+
+                _lastAlertSent[dedupeKey] = DateTime.UtcNow;
+
+                var firstErr = errorList.First();
+                string errType = firstErr.ErrorType ?? "Erro de Aplicativo";
+                string errMessage = firstErr.ErrorMessage ?? "Falha detectada no aplicativo.";
+                var brTime = DateTime.UtcNow.AddHours(-3);
+
+                string whatsGoText = $"🚨 *ALERTA DE ERRO NO APP: {appName}*\n\n" +
+                                     $"*Tipo:* `{errType}`\n" +
+                                     $"*Mensagem:* {errMessage}\n" +
+                                     $"*Ocorrências recentes:* {errorList.Count} nos últimos 10 min.\n" +
+                                     $"*Data/Hora:* {brTime:dd/MM/yyyy HH:mm:ss} (Horário de Brasília)\n\n" +
+                                     $"Acesse seu painel Aptabase para mais detalhes.";
+
+                string telegramText = $"🚨 <b>ALERTA DE ERRO NO APP: {appName}</b>\n\n" +
+                                      $"<b>Tipo:</b> <code>{errType}</code>\n" +
+                                      $"<b>Mensagem:</b> {errMessage}\n" +
+                                      $"<b>Ocorrências recentes:</b> {errorList.Count} nos últimos 10 min.\n" +
+                                      $"<b>Data/Hora:</b> {brTime:dd/MM/yyyy HH:mm:ss} (Horário de Brasília)\n\n" +
+                                      $"Acesse seu painel Aptabase para mais detalhes.";
+
+                await DispatchAsync(config, whatsGoText, telegramText, cancellationToken);
             }
             catch (Exception ex)
             {
@@ -157,128 +216,89 @@ public class AlertBackgroundService(
         }
     }
 
+    private async Task DispatchAsync(ResolvedAlertConfig config, string whatsGoText, string telegramText, CancellationToken cancellationToken)
+    {
+        if (config.WhatsGoEnabled && !string.IsNullOrWhiteSpace(config.WhatsGoUrl) && !string.IsNullOrWhiteSpace(config.WhatsGoPhone))
+        {
+            var result = await _alertSender.SendWhatsGoAsync(
+                config.WhatsGoUrl, config.WhatsGoInstance, config.WhatsGoToken, config.WhatsGoPhone, whatsGoText, cancellationToken);
+            if (!result.Success)
+            {
+                _logger.LogWarning("Falha no envio via WhatsGo: {Message}", result.Message);
+            }
+        }
+
+        if (config.TelegramEnabled && !string.IsNullOrWhiteSpace(config.TelegramBotToken) && !string.IsNullOrWhiteSpace(config.TelegramChatId))
+        {
+            var result = await _alertSender.SendTelegramAsync(
+                config.TelegramBotToken, config.TelegramChatId, telegramText, cancellationToken);
+            if (!result.Success)
+            {
+                _logger.LogWarning("Falha no envio via Telegram: {Message}", result.Message);
+            }
+        }
+    }
+
     private async Task ProcessDailySummaryAsync(CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow.AddHours(-3); // Horário de Brasília
-        if (now.Hour == 8 && _lastDailySummarySentDate.Date != now.Date)
+        if (now.Hour != 8 || _lastDailySummarySentDate.Date == now.Date)
         {
-            _lastDailySummarySentDate = now.Date;
+            return;
+        }
 
-            using var scope = _scopeFactory.CreateScope();
-            var dataSource = scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
+        _lastDailySummarySentDate = now.Date;
 
-            await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
-            const string sql = @"
-                SELECT s.app_id as AppId, a.name as AppName,
-                       s.whatsgo_url as WhatsGoUrl, s.whatsgo_instance as WhatsGoInstance,
-                       s.whatsgo_token as WhatsGoToken, s.whatsgo_phone as WhatsGoPhone,
-                       s.whatsgo_enabled as WhatsGoEnabled, s.telegram_bot_token as TelegramBotToken,
-                       s.telegram_chat_id as TelegramChatId, s.telegram_enabled as TelegramEnabled,
-                       s.notify_daily_summary as NotifyDailySummary
-                FROM app_alert_settings s
-                INNER JOIN apps a ON a.id = s.app_id
-                WHERE (s.whatsgo_enabled = TRUE OR s.telegram_enabled = TRUE)
-                  AND s.notify_daily_summary = TRUE
-                  AND a.deleted_at IS NULL";
+        using var scope = _scopeFactory.CreateScope();
+        var dataSource = scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
 
-            var settingsList = await conn.QueryAsync<AlertAppSettingRow>(sql);
+        await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
+        var global = await LoadGlobalConfigAsync(conn, cancellationToken);
 
-            foreach (var s in settingsList)
+        const string sql = @"
+            SELECT a.id as AppId, a.name as AppName,
+                   s.whatsgo_url as WhatsGoUrl, s.whatsgo_instance as WhatsGoInstance,
+                   s.whatsgo_token as WhatsGoToken, s.whatsgo_phone as WhatsGoPhone,
+                   s.whatsgo_enabled as WhatsGoEnabled, s.telegram_bot_token as TelegramBotToken,
+                   s.telegram_chat_id as TelegramChatId, s.telegram_enabled as TelegramEnabled,
+                   s.notify_critical_errors as NotifyCriticalErrors,
+                   s.notify_daily_summary as NotifyDailySummary,
+                   s.use_global as UseGlobal
+            FROM apps a
+            LEFT JOIN app_alert_settings s ON s.app_id = a.id
+            WHERE a.deleted_at IS NULL";
+
+        var apps = await conn.QueryAsync<AlertAppSettingRow>(sql);
+
+        foreach (var app in apps)
+        {
+            var config = Resolve(app, global);
+            if (!config.HasChannel || !config.NotifyDailySummary)
             {
-                string appId = s.AppId;
-                string appName = s.AppName;
-
-                try
-                {
-                    string whatsGoSummary = $"📊 *Resumo Diário Aptabase - {appName}*\n" +
-                                            $"*Data:* {now:dd/MM/yyyy}\n\n" +
-                                            $"Seu aplicativo está ativo e recebendo telemetria com sucesso!\n" +
-                                            $"Consulte o painel web para analisar métricas detalhadas de usuários e sessões.";
-
-                    string telegramSummary = $"📊 <b>Resumo Diário Aptabase - {appName}</b>\n" +
-                                             $"<b>Data:</b> {now:dd/MM/yyyy}\n\n" +
-                                             $"Seu aplicativo está ativo e recebendo telemetria com sucesso!\n" +
-                                             $"Consulte o painel web para analisar métricas detalhadas de usuários e sessões.";
-
-                    if (s.WhatsGoEnabled && !string.IsNullOrWhiteSpace(s.WhatsGoUrl) && !string.IsNullOrWhiteSpace(s.WhatsGoPhone))
-                    {
-                        await SendWhatsGoAsync(s.WhatsGoUrl, s.WhatsGoInstance, s.WhatsGoToken, s.WhatsGoPhone, whatsGoSummary);
-                    }
-
-                    if (s.TelegramEnabled && !string.IsNullOrWhiteSpace(s.TelegramBotToken) && !string.IsNullOrWhiteSpace(s.TelegramChatId))
-                    {
-                        await SendTelegramAsync(s.TelegramBotToken, s.TelegramChatId, telegramSummary);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Erro ao enviar resumo diário para app {AppId}", appId);
-                }
+                continue;
             }
-        }
-    }
 
-    private async Task SendWhatsGoAsync(string url, string? instance, string? token, string phone, string message)
-    {
-        try
-        {
-            var client = _httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(30);
-            var baseUrl = url.Trim().TrimEnd('/');
-            var inst = string.IsNullOrWhiteSpace(instance) ? "default" : instance.Trim();
-            var cleanToken = token?.Trim().Trim('"', '\'');
-            var cleanPhone = phone.Replace("+", "").Replace(" ", "").Replace("-", "").Replace("(", "").Replace(")", "").Trim();
+            var appId = app.AppId;
+            var appName = string.IsNullOrWhiteSpace(app.AppName) ? appId : app.AppName;
 
-            var endpoint = $"{baseUrl}/v1/message/sendText";
-            var payload = new
+            try
             {
-                instance = inst,
-                to = cleanPhone,
-                text = message
-            };
+                string whatsGoSummary = $"📊 *Resumo Diário Aptabase - {appName}*\n" +
+                                        $"*Data:* {now:dd/MM/yyyy}\n\n" +
+                                        $"Seu aplicativo está ativo e recebendo telemetria com sucesso!\n" +
+                                        $"Consulte o painel web para analisar métricas detalhadas de usuários e sessões.";
 
-            using var req = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            if (!string.IsNullOrWhiteSpace(cleanToken))
-            {
-                req.Headers.TryAddWithoutValidation("X-API-Key", cleanToken);
+                string telegramSummary = $"📊 <b>Resumo Diário Aptabase - {appName}</b>\n" +
+                                         $"<b>Data:</b> {now:dd/MM/yyyy}\n\n" +
+                                         $"Seu aplicativo está ativo e recebendo telemetria com sucesso!\n" +
+                                         $"Consulte o painel web para analisar métricas detalhadas de usuários e sessões.";
+
+                await DispatchAsync(config, whatsGoSummary, telegramSummary, cancellationToken);
             }
-            req.Content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json");
-            var response = await client.SendAsync(req);
-            var responseText = await response.Content.ReadAsStringAsync();
-            _logger.LogInformation("WhatsGo alert sent to {Endpoint}: StatusCode={StatusCode}, Body={Body}", endpoint, response.StatusCode, responseText);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Falha ao disparar WhatsGo");
-        }
-    }
-
-    private async Task SendTelegramAsync(string token, string chatId, string message)
-    {
-        try
-        {
-            var client = _httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(30);
-            var rawToken = token.Trim();
-            var cleanToken = rawToken.StartsWith("bot", StringComparison.OrdinalIgnoreCase) ? rawToken[3..] : rawToken;
-            var cleanChatId = chatId.Trim();
-
-            var endpoint = $"https://api.telegram.org/bot{cleanToken}/sendMessage";
-            var payload = new
+            catch (Exception ex)
             {
-                chat_id = cleanChatId,
-                text = message,
-                parse_mode = "HTML"
-            };
-
-            using var req = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            req.Content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json");
-            var response = await client.SendAsync(req);
-            _logger.LogInformation("Telegram alert sent: StatusCode={StatusCode}", response.StatusCode);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Falha ao disparar Telegram");
+                _logger.LogWarning(ex, "Erro ao enviar resumo diário para app {AppId}", appId);
+            }
         }
     }
 }

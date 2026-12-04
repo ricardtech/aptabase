@@ -1,9 +1,16 @@
 import { api } from "@fns/api";
-import { QueryObserverResult, RefetchOptions } from "@tanstack/react-query";
+import type { QueryObserverResult, RefetchOptions } from "@tanstack/react-query";
 
 export type TopNItem = {
   name: string;
   value: number;
+};
+
+export type DeviceStatsItem = {
+  name: string;
+  devices: number;
+  sessions: number;
+  events: number;
 };
 
 export type QueryParams = {
@@ -47,6 +54,10 @@ export function topDevices(params: QueryParams): Promise<TopNItem[]> {
   return api.get<TopNItem[]>(`/_stats/top-devices`, params);
 }
 
+export function topDevicesDetailed(params: QueryParams): Promise<DeviceStatsItem[]> {
+  return api.get<DeviceStatsItem[]>(`/_stats/top-devices-detailed`, params);
+}
+
 export function topEvents(params: QueryParams): Promise<TopNItem[]> {
   return api.get<TopNItem[]>(`/_stats/top-events`, params);
 }
@@ -62,14 +73,12 @@ export function topAppBuildNumbers(params: QueryParams): Promise<TopNItem[]> {
 export type KeyMetrics = {
   current: {
     dailyUsers: number;
-    newUsers?: number;
     sessions: number;
     events: number;
     durationSeconds: number;
   };
   previous?: {
     dailyUsers: number;
-    newUsers?: number;
     sessions: number;
     events: number;
     durationSeconds: number;
@@ -85,7 +94,6 @@ export type Granularity = "hour" | "day" | "month";
 export type PeriodicStats = Array<{
   period: string;
   users: number;
-  newUsers?: number;
   sessions: number;
   events: number;
 }>;
@@ -131,6 +139,7 @@ export type LiveRecentSession = {
   regionName: string;
   osName: string;
   osVersion: string;
+  deviceModel?: string;
 };
 
 export function liveRecentSessions(params: QueryParams): Promise<LiveRecentSession[]> {

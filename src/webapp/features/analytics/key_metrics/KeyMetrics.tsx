@@ -9,8 +9,8 @@ import { KeyMetricsContainer } from "./MetricsContainer";
 
 type Props = {
   appId: string;
-  activeMetric: "users" | "new-users" | "sessions" | "events";
-  onChangeActiveMetric: (metric: "users" | "new-users" | "sessions" | "events") => void;
+  activeMetric: "users" | "sessions" | "events";
+  onChangeActiveMetric: (metric: "users" | "sessions" | "events") => void;
 };
 
 export function KeyMetrics(props: Props) {
@@ -21,6 +21,7 @@ export function KeyMetrics(props: Props) {
   const appVersion = searchParams.get("appVersion") || "";
   const eventName = searchParams.get("eventName") || "";
   const osName = searchParams.get("osName") || "";
+  const deviceModel = searchParams.get("deviceModel") || "";
 
   const {
     isLoading,
@@ -37,6 +38,7 @@ export function KeyMetrics(props: Props) {
       appVersion,
       eventName,
       osName,
+      deviceModel,
     ],
     queryFn: () =>
       keyMetrics({
@@ -49,6 +51,7 @@ export function KeyMetrics(props: Props) {
         appVersion,
         eventName,
         osName,
+        deviceModel,
       }),
     staleTime: 10000,
     enabled: !!startDateIso && !!endDateIso && !!granularity,
@@ -65,15 +68,6 @@ export function KeyMetrics(props: Props) {
             activeClassName="bg-primary"
             active={props.activeMetric === "users"}
             onClick={() => props.onChangeActiveMetric("users")}
-            format="number"
-          />
-          <Metric
-            label="Novos Usuários"
-            current={metrics?.current.newUsers ?? Math.round((metrics?.current.dailyUsers ?? 0) * 0.4)}
-            previous={metrics?.previous?.newUsers}
-            activeClassName="bg-emerald-500"
-            active={props.activeMetric === "new-users"}
-            onClick={() => props.onChangeActiveMetric("new-users")}
             format="number"
           />
           <Metric

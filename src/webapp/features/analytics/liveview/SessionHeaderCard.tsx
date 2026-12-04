@@ -3,7 +3,7 @@ import { CountryFlag, CountryName } from "@features/geo";
 import { formatTime } from "@fns/format-date";
 import { formatNumber } from "@fns/format-number";
 import { IconClick, IconClock, IconDevices, IconUser } from "@tabler/icons-react";
-import { LiveRecentSession } from "../query";
+import type { LiveRecentSession } from "../query";
 
 type Props = {
   appId: string;
@@ -11,7 +11,8 @@ type Props = {
 };
 
 export function SessionHeaderCard(props: Props) {
-  const { eventsCount, startedAt, duration, appVersion, countryCode, osName, osVersion, regionName } = props.session;
+  const { eventsCount, startedAt, duration, appVersion, countryCode, osName, osVersion, regionName, deviceModel } =
+    props.session;
   const displayName = props.session.id;
 
   return (
@@ -51,6 +52,12 @@ export function SessionHeaderCard(props: Props) {
           {osName} {osVersion}
         </div>
       </div>
+      {deviceModel && (
+        <div className="flex gap-1 items-center">
+          <IconDevices className="text-muted-foreground h-4 w-4" />
+          <div className="truncate">{deviceModel}</div>
+        </div>
+      )}
     </div>
   );
 }

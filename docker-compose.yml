@@ -37,7 +37,7 @@ services:
       retries: 5
 
   aptabase:
-    image: alaxricard/aptabase:2.8.6
+    image: alaxricard/aptabase:2.8.7
     restart: always
     ports:
       - "127.0.0.1:8190:8080"
@@ -46,6 +46,7 @@ services:
       AUTH_SECRET: ${AUTH_SECRET}
       DATABASE_URL: Server=aptabase_db;Port=5432;User Id=${POSTGRES_USER:-aptabase};Password=${POSTGRES_PASSWORD:-aptabase_pw};Database=${POSTGRES_DB:-aptabase}
       CLICKHOUSE_URL: Host=aptabase_events_db;Port=8123;Username=${CLICKHOUSE_USER:-aptabase};Password=${CLICKHOUSE_PASSWORD:-aptabase_pw}
+      EVENTS_RETENTION_DAYS: ${EVENTS_RETENTION_DAYS:-90}
     networks:
       - aptabase-net
     depends_on:

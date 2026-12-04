@@ -34,17 +34,18 @@ export function Component() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  if (!app || !sessionId) return <Navigate to="/" />;
-
-  const { isLoading, data } = useQuery({
-    queryKey: ["live-session-details", app.id, buildMode, sessionId],
-    queryFn: () => liveSessionDetails({ appId: app.id, buildMode, sessionId }),
+  const { data } = useQuery({
+    queryKey: ["live-session-details", app?.id, buildMode, sessionId],
+    queryFn: () => liveSessionDetails({ appId: app?.id ?? "", buildMode, sessionId: sessionId ?? "" }),
+    enabled: !!app && !!sessionId,
     refetchInterval: 10000,
   });
 
   useEffect(() => {
     trackEvent("liveview_session_viewed");
   }, []);
+
+  if (!app || !sessionId) return <Navigate to="/" />;
 
   const handleBack = () => {
     if (location.state?.returnTo) {
@@ -85,7 +86,9 @@ export function Component() {
 
               <div className="flex gap-2 items-center">
                 <IconClick className="text-muted-foreground h-5 w-5" />
-                <span>{data.eventsCount} {data.eventsCount === 1 ? "evento" : "eventos"}</span>
+                <span>
+                  {data.eventsCount} {data.eventsCount === 1 ? "evento" : "eventos"}
+                </span>
               </div>
             </div>
 
@@ -103,6 +106,12 @@ export function Component() {
                   {data.osName} {data.osVersion}
                 </span>
               </div>
+              {data.deviceModel && (
+                <div className="flex gap-2 items-center">
+                  <IconDevices className="text-muted-foreground h-5 w-5" />
+                  <span>{data.deviceModel}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -114,6 +123,7 @@ export function Component() {
 
       {showScrollTop && (
         <button
+          type="button"
           onClick={scrollToTop}
           className="fixed bottom-6 right-6 z-50 p-3 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-all duration-200 flex items-center justify-center cursor-pointer hover:scale-105 border border-border/50"
           title="Subir ao Topo"

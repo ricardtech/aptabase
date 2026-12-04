@@ -25,9 +25,9 @@ FROM (
         {% if os_name %}
         AND os_name = '{{os_name}}'
         {% endif %}
-		{% if device_model %}
-		AND device_model = '{{device_model}}'
-		{% endif %}
+        {% if device_model %}
+        AND lowerUTF8(trimBoth(replaceRegexpAll(replaceRegexpAll(device_model, '[[:space:]]*-+[[:space:]]*', ' '), '[[:space:]]+', ' '))) = lowerUTF8(trimBoth(replaceRegexpAll(replaceRegexpAll('{{device_model}}', '[[:space:]]*-+[[:space:]]*', ' '), '[[:space:]]+', ' ')))
+        {% endif %}
         {% if app_version %}
         AND app_version = '{{app_version}}'
         {% endif %}
@@ -35,3 +35,4 @@ FROM (
 ) LEFT ARRAY JOIN numeric_arr
 GROUP BY StringKey, StringValue, NumericKey
 ORDER BY StringKey, Events DESC
+LIMIT 5000

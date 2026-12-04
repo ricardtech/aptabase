@@ -4,8 +4,9 @@ namespace Aptabase.Features.ErrorReporting.Buffer;
 
 public readonly struct ErrorRow
 {
-    // Errors are kept for 180 days (6 months)
-    public static readonly TimeSpan ErrorTTL = TimeSpan.FromDays(180);
+    // Error events follow the same retention window as raw events (EVENTS_RETENTION_DAYS, default 90 days).
+    public static readonly TimeSpan ErrorTTL = TimeSpan.FromDays(
+        int.TryParse(Environment.GetEnvironmentVariable("EVENTS_RETENTION_DAYS"), out var days) && days > 0 ? days : 90);
 
     public readonly string ErrorId;
     public readonly string AppId;

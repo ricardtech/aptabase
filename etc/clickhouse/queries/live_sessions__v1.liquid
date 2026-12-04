@@ -6,7 +6,8 @@ SELECT session_id as Id,
        argMaxMerge(country_code) as CountryCode,
        argMaxMerge(region_name) as RegionName,
        argMaxMerge(os_name) as OsName,
-       argMaxMerge(os_version) as OsVersion
+       argMaxMerge(os_version) as OsVersion,
+       argMaxMerge(device_model) as DeviceModel
 FROM sessions_live_v1
 WHERE app_id = '{{app_id}}'
 GROUP BY session_id

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useSearchParams } from "react-router-dom";
 import { dateFilterValuesAtom } from "../../../atoms/date-atoms";
-import { QueryParams, TopNItem, TopNQueryChildrenProps } from "../query";
+import type { QueryParams, TopNItem, TopNQueryChildrenProps } from "../query";
 
 type Props = {
   appId: string;
@@ -21,6 +21,7 @@ export function TopNDataContainer(props: Props) {
   const appVersion = searchParams.get("appVersion") || "";
   const eventName = searchParams.get("eventName") || "";
   const osName = searchParams.get("osName") || "";
+  const deviceModel = searchParams.get("deviceModel") || "";
 
   const { isLoading, isError, data, refetch } = useQuery({
     queryKey: [
@@ -33,6 +34,7 @@ export function TopNDataContainer(props: Props) {
       appVersion,
       eventName,
       osName,
+      deviceModel,
     ],
     queryFn: () =>
       props.query({
@@ -45,6 +47,7 @@ export function TopNDataContainer(props: Props) {
         appVersion,
         eventName,
         osName,
+        deviceModel,
       }),
     staleTime: 30000,
     enabled: !!startDateIso && !!endDateIso && !!granularity,

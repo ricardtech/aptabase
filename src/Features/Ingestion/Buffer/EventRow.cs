@@ -4,10 +4,12 @@ namespace Aptabase.Features.Ingestion.Buffer;
 
 public readonly struct EventRow
 {
-    // Events from Debug builds are kept for 6 months
-    public static readonly TimeSpan DebugTTL = TimeSpan.FromDays(182);
-    // Events from Release builds are kept for 5 years
-    public static readonly TimeSpan ReleaseTTL = TimeSpan.FromDays(5 * 365);
+    // Raw events are kept for a maximum of 90 days by default (override with EVENTS_RETENTION_DAYS).
+    // This is enforced both in the row TTL and in the ClickHouse table TTL (see ClickHouseMigrationRunner).
+    public static readonly TimeSpan RetentionTTL = TimeSpan.FromDays(
+        int.TryParse(Environment.GetEnvironmentVariable("EVENTS_RETENTION_DAYS"), out var days) && days > 0 ? days : 90);
+    public static readonly TimeSpan DebugTTL = RetentionTTL;
+    public static readonly TimeSpan ReleaseTTL = RetentionTTL;
 
     public readonly string AppId;
     public readonly DateTime Timestamp;
@@ -17,6 +19,7 @@ public readonly struct EventRow
     public readonly string OSName;
     public readonly string OSVersion;
     public readonly string DeviceModel;
+    public readonly string InstallId;
     public readonly string Locale;
     public readonly string AppVersion;
     public readonly string AppBuildNumber;
@@ -42,6 +45,7 @@ public readonly struct EventRow
         OSName = e.OSName;
         OSVersion = e.OSVersion;
         DeviceModel = e.DeviceModel;
+        InstallId = e.InstallId;
         Locale = e.Locale;
         AppVersion = e.AppVersion;
         AppBuildNumber = e.AppBuildNumber;
@@ -67,6 +71,7 @@ public readonly struct EventRow
         WriteProperty(writer, "osName", OSName);
         WriteProperty(writer, "osVersion", OSVersion);
         WriteProperty(writer, "deviceModel", DeviceModel);
+        WriteProperty(writer, "installId", InstallId);
         WriteProperty(writer, "locale", Locale);
         WriteProperty(writer, "appVersion", AppVersion);
         WriteProperty(writer, "appBuildNumber", AppBuildNumber);

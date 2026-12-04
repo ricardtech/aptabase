@@ -6,6 +6,7 @@ import { AlertSettings } from "./AlertSettings";
 import { AppSharing } from "./AppSharing";
 import { DangerZone } from "./DangerZone";
 import { GeneralSettings } from "./GeneralSettings";
+import { GlobalAlertSettings } from "./GlobalAlertSettings";
 import { OwnershipTransfer } from "./OwnershipTransfer";
 
 Component.displayName = "SettingsPage";
@@ -22,6 +23,7 @@ export function Component() {
         <TabsList>
           <TabsTrigger value="general">Geral</TabsTrigger>
           <TabsTrigger value="alerts">Alertas e Notificações</TabsTrigger>
+          <TabsTrigger value="global-alerts">Alertas Globais</TabsTrigger>
           <TabsTrigger value="sharing">Compartilhamento</TabsTrigger>
           <TabsTrigger value="ownership">Transferência de Propriedade</TabsTrigger>
           <TabsTrigger value="danger">Zona de Perigo</TabsTrigger>
@@ -31,6 +33,9 @@ export function Component() {
         </TabsContent>
         <TabsContent value="alerts">
           <AlertSettings app={app} />
+        </TabsContent>
+        <TabsContent value="global-alerts">
+          <GlobalAlertSettings />
         </TabsContent>
         <TabsContent value="sharing">
           <AppSharing app={app} />

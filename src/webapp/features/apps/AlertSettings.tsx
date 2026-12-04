@@ -1,28 +1,14 @@
 import { Button } from "@components/Button";
 import { Switch } from "@components/Switch";
-import { TextInput } from "@components/TextInput";
-import { Application } from "@features/apps";
+import type { Application } from "@features/apps";
 import { api } from "@fns/api";
-import { IconBrandTelegram, IconBrandWhatsapp, IconCheck, IconSend } from "@tabler/icons-react";
+import { IconCheck, IconWorld } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AlertFormFields, type AlertSettingsData } from "./AlertFormFields";
 
 type Props = {
   app: Application;
-};
-
-type AlertSettingsData = {
-  appId: string;
-  whatsGoUrl?: string;
-  whatsGoInstance?: string;
-  whatsGoToken?: string;
-  whatsGoPhone?: string;
-  whatsGoEnabled: boolean;
-  telegramBotToken?: string;
-  telegramChatId?: string;
-  telegramEnabled: boolean;
-  notifyCriticalErrors: boolean;
-  notifyDailySummary: boolean;
 };
 
 export function AlertSettings({ app }: Props) {
@@ -43,44 +29,37 @@ export function AlertSettings({ app }: Props) {
     telegramEnabled: false,
     notifyCriticalErrors: true,
     notifyDailySummary: true,
+    useGlobal: true,
   });
 
   useEffect(() => {
-    async function loadSettings() {
-      try {
-        const data = await api.get<AlertSettingsData>(`/apps/${app.id}/alerts`);
-        if (data) {
-          setFormData({
-            appId: app.id,
-            whatsGoUrl: data.whatsGoUrl || "",
-            whatsGoInstance: data.whatsGoInstance || "default",
-            whatsGoToken: data.whatsGoToken || "",
-            whatsGoPhone: data.whatsGoPhone || "",
-            whatsGoEnabled: data.whatsGoEnabled || false,
-            telegramBotToken: data.telegramBotToken || "",
-            telegramChatId: data.telegramChatId || "",
-            telegramEnabled: data.telegramEnabled || false,
-            notifyCriticalErrors: data.notifyCriticalErrors ?? true,
-            notifyDailySummary: data.notifyDailySummary ?? true,
-          });
-        }
-      } catch (err) {
-        console.error("Erro ao carregar configurações de alertas:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadSettings();
+    let cancelled = false;
+    api
+      .get<AlertSettingsData>(`/apps/${app.id}/alerts`)
+      .then((data) => {
+        if (cancelled) return;
+        setFormData((prev) => ({ ...prev, ...data, appId: app.id }));
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Não foi possível carregar as configurações de alerta.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [app.id]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.put(`/apps/${app.id}/alerts`, formData);
-      toast.success("Configurações de alerta salvas com sucesso!");
-    } catch (err: any) {
-      toast.error(err.message || "Erro ao salvar configurações.");
+      const res = await api.put<{ success: boolean; message: string }>(`/apps/${app.id}/alerts`, formData);
+      toast.success(res?.message || "Configurações de alerta salvas com sucesso!");
+    } catch (err) {
+      toast.error((err instanceof Error ? err.message : "") || "Falha ao salvar as configurações de alerta.");
     } finally {
       setSaving(false);
     }
@@ -93,10 +72,13 @@ export function AlertSettings({ app }: Props) {
     }
     setTestingWhatsGo(true);
     try {
-      const res = await api.post<{ success: boolean; message: string }>(`/apps/${app.id}/alerts/test-whatsgo`, formData);
+      const res = await api.post<{ success: boolean; message: string }>(
+        `/apps/${app.id}/alerts/test-whatsgo`,
+        formData,
+      );
       toast.success(res.message || "Mensagem enviada com sucesso!");
-    } catch (err: any) {
-      toast.error(err.message || "Falha ao enviar mensagem pelo WhatsGo.");
+    } catch (err) {
+      toast.error((err instanceof Error ? err.message : "") || "Falha ao enviar mensagem pelo WhatsGo.");
     } finally {
       setTestingWhatsGo(false);
     }
@@ -109,10 +91,13 @@ export function AlertSettings({ app }: Props) {
     }
     setTestingTelegram(true);
     try {
-      const res = await api.post<{ success: boolean; message: string }>(`/apps/${app.id}/alerts/test-telegram`, formData);
+      const res = await api.post<{ success: boolean; message: string }>(
+        `/apps/${app.id}/alerts/test-telegram`,
+        formData,
+      );
       toast.success(res.message || "Mensagem enviada com sucesso!");
-    } catch (err: any) {
-      toast.error(err.message || "Falha ao enviar mensagem pelo Telegram.");
+    } catch (err) {
+      toast.error((err instanceof Error ? err.message : "") || "Falha ao enviar mensagem pelo Telegram.");
     } finally {
       setTestingTelegram(false);
     }
@@ -122,146 +107,47 @@ export function AlertSettings({ app }: Props) {
     return <div className="text-sm text-muted-foreground p-4">Carregando configurações...</div>;
   }
 
+  const useGlobal = formData.useGlobal ?? true;
+
   return (
     <form onSubmit={handleSave} className="space-y-6 max-w-2xl mt-4">
-      {/* WhatsGo Section */}
-      <div className="border rounded-lg p-5 space-y-4 bg-card shadow-sm">
-        <div className="flex items-center justify-between">
+      <div className="border rounded-lg p-5 bg-card shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <IconBrandWhatsapp className="h-5 w-5" />
+            <div className="p-2 rounded-md bg-primary/10 text-primary">
+              <IconWorld className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-semibold text-base">Notificações via WhatsGo (WhatsApp)</h3>
-              <p className="text-xs text-muted-foreground">Envio direto de mensagens usando a API do WhatsGo</p>
+              <h3 className="font-semibold text-base">Usar configuração global</h3>
+              <p className="text-xs text-muted-foreground">
+                Uma única configuração em “Alertas Globais” vale para todos os aplicativos.
+              </p>
             </div>
           </div>
           <Switch
-            checked={formData.whatsGoEnabled}
-            onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, whatsGoEnabled: checked }))}
+            checked={useGlobal}
+            onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, useGlobal: checked }))}
           />
         </div>
 
-        {formData.whatsGoEnabled && (
-          <div className="space-y-3 pt-2">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">URL da API WhatsGo</label>
-              <TextInput
-                placeholder="https://api.whatsgo.seuservidor.com"
-                value={formData.whatsGoUrl}
-                onChange={(e) => setFormData((prev) => ({ ...prev, whatsGoUrl: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">Instância</label>
-                <TextInput
-                  placeholder="default"
-                  value={formData.whatsGoInstance}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, whatsGoInstance: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">API Token / Secret Key</label>
-                <TextInput
-                  type="password"
-                  placeholder="Chave de API do WhatsGo"
-                  value={formData.whatsGoToken}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, whatsGoToken: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Telefone de Destino (com DDI e DDD)</label>
-              <TextInput
-                placeholder="5511999999999"
-                value={formData.whatsGoPhone}
-                onChange={(e) => setFormData((prev) => ({ ...prev, whatsGoPhone: e.target.value }))}
-              />
-            </div>
-            <div className="pt-1 flex justify-end">
-              <Button type="button" variant="outline" size="sm" onClick={handleTestWhatsGo} loading={testingWhatsGo}>
-                <IconSend className="h-4 w-4 mr-1.5" /> Testar WhatsGo
-              </Button>
-            </div>
-          </div>
+        {useGlobal && (
+          <p className="text-xs text-muted-foreground border-t pt-3">
+            Este aplicativo herda canais e gatilhos da configuração global. Desative a opção acima para definir canais
+            exclusivos para ele.
+          </p>
         )}
       </div>
 
-      {/* Telegram Section */}
-      <div className="border rounded-lg p-5 space-y-4 bg-card shadow-sm">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400">
-              <IconBrandTelegram className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-base">Notificações via Telegram Bot</h3>
-              <p className="text-xs text-muted-foreground">Envio instantâneo para grupos ou conversas privadas</p>
-            </div>
-          </div>
-          <Switch
-            checked={formData.telegramEnabled}
-            onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, telegramEnabled: checked }))}
-          />
-        </div>
-
-        {formData.telegramEnabled && (
-          <div className="space-y-3 pt-2">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Bot Token</label>
-              <TextInput
-                type="password"
-                placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ"
-                value={formData.telegramBotToken}
-                onChange={(e) => setFormData((prev) => ({ ...prev, telegramBotToken: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Chat ID</label>
-              <TextInput
-                placeholder="-100123456789 ou 987654321"
-                value={formData.telegramChatId}
-                onChange={(e) => setFormData((prev) => ({ ...prev, telegramChatId: e.target.value }))}
-              />
-            </div>
-            <div className="pt-1 flex justify-end">
-              <Button type="button" variant="outline" size="sm" onClick={handleTestTelegram} loading={testingTelegram}>
-                <IconSend className="h-4 w-4 mr-1.5" /> Testar Telegram
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Trigger Options */}
-      <div className="border rounded-lg p-5 space-y-4 bg-card shadow-sm">
-        <h3 className="font-semibold text-base">Gatilhos de Notificação</h3>
-        <div className="space-y-3">
-          <label className="flex items-center justify-between text-sm cursor-pointer">
-            <div>
-              <p className="font-medium">Erros Críticos em Tempo Real</p>
-              <p className="text-xs text-muted-foreground">Dispara um alerta instantâneo quando ocorrerem falhas e exceções</p>
-            </div>
-            <Switch
-              checked={formData.notifyCriticalErrors}
-              onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, notifyCriticalErrors: checked }))}
-            />
-          </label>
-          <div className="border-t pt-3">
-            <label className="flex items-center justify-between text-sm cursor-pointer">
-              <div>
-                <p className="font-medium">Resumo Diário às 08:00</p>
-                <p className="text-xs text-muted-foreground">Envia métricas consolidadas e status do app todos os dias pela manhã</p>
-              </div>
-              <Switch
-                checked={formData.notifyDailySummary}
-                onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, notifyDailySummary: checked }))}
-              />
-            </label>
-          </div>
-        </div>
-      </div>
+      {!useGlobal && (
+        <AlertFormFields
+          value={formData}
+          onChange={setFormData}
+          onTestWhatsGo={handleTestWhatsGo}
+          onTestTelegram={handleTestTelegram}
+          testingWhatsGo={testingWhatsGo}
+          testingTelegram={testingTelegram}
+        />
+      )}
 
       <div className="flex justify-end">
         <Button type="submit" loading={saving}>

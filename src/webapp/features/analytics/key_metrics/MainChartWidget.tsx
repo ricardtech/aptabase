@@ -7,7 +7,7 @@ import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { dateFilterValuesAtom } from "../../../atoms/date-atoms";
-import { Granularity, periodicStats } from "../query";
+import { type Granularity, periodicStats } from "../query";
 import { KeyMetrics } from "./KeyMetrics";
 import { MetricsChart } from "./MetricsChart";
 
@@ -43,8 +43,7 @@ function TooltipContent(props: {
       <p className="text-center text-muted-foreground">{formatPeriod(props.granularity, props.label)}</p>
       {props.points.map((point) => (
         <p key={point.name}>
-          <span className="font-medium">{formatNumber(point.value)}</span>{" "}
-          {formatPointName(point.name, point.value)}
+          <span className="font-medium">{formatNumber(point.value)}</span> {formatPointName(point.name, point.value)}
         </p>
       ))}
     </div>
@@ -54,13 +53,14 @@ function TooltipContent(props: {
 export function MainChartWidget(props: Props) {
   const { buildMode } = useApps();
   const [searchParams] = useSearchParams();
-  const [keyMetricToShow, setKeyMetricToShow] = useState<"users" | "new-users" | "sessions" | "events">("users");
+  const [keyMetricToShow, setKeyMetricToShow] = useState<"users" | "sessions" | "events">("users");
 
   const { startDateIso, endDateIso, granularity } = useAtomValue(dateFilterValuesAtom);
   const countryCode = searchParams.get("countryCode") || "";
   const appVersion = searchParams.get("appVersion") || "";
   const eventName = searchParams.get("eventName") || "";
   const osName = searchParams.get("osName") || "";
+  const deviceModel = searchParams.get("deviceModel") || "";
 
   const { isLoading, isError, data, refetch } = useQuery({
     queryKey: [
@@ -73,6 +73,7 @@ export function MainChartWidget(props: Props) {
       appVersion,
       eventName,
       osName,
+      deviceModel,
     ],
     queryFn: () =>
       periodicStats({
@@ -85,6 +86,7 @@ export function MainChartWidget(props: Props) {
         appVersion,
         eventName,
         osName,
+        deviceModel,
       }),
     staleTime: 10000,
     enabled: !!startDateIso && !!endDateIso && !!granularity,
@@ -102,7 +104,6 @@ export function MainChartWidget(props: Props) {
   }, [startDateIso, endDateIso, props.appName]);
 
   const users: number[] = [],
-    newUsers: number[] = [],
     sessions: number[] = [],
     events: number[] = [],
     labels: string[] = [];
@@ -110,7 +111,7 @@ export function MainChartWidget(props: Props) {
   let visibleData = data;
   // If the start date matches start of date we are filtering by 'All time'
   // So avoid displaying all samples until the first one that contains data
-  if (startDateIso === new Date(0).toISOString() && !!data?.length) {
+  if (startDateIso === new Date(0).toISOString() && data?.length) {
     const firstItemWithData = data.findIndex((x) => !!x.events || !!x.sessions || !!x.users);
     const sliceDataFrom = firstItemWithData > 2 ? firstItemWithData - 2 : Math.max(0, firstItemWithData);
     visibleData = data.slice(sliceDataFrom);
@@ -118,7 +119,6 @@ export function MainChartWidget(props: Props) {
 
   visibleData?.forEach((x) => {
     users.push(x.users);
-    newUsers.push(x.newUsers ?? Math.round(x.users * 0.4));
     sessions.push(x.sessions);
     events.push(x.events);
     labels.push(x.period);
@@ -136,7 +136,6 @@ export function MainChartWidget(props: Props) {
         // TODO: this should be set whenever our endDate is not Now - some delta (depending on granularity)
         hasPartialData={false}
         users={users}
-        newUsers={newUsers}
         sessions={sessions}
         events={events}
         granularity={granularity}

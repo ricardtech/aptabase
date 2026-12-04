@@ -29,7 +29,7 @@ AND event_name = '{{event_name}}'
 AND os_name = '{{os_name}}'
 {% endif %}
 {% if device_model %}
-AND device_model = '{{device_model}}'
+AND lowerUTF8(trimBoth(replaceRegexpAll(replaceRegexpAll(device_model, '[[:space:]]*-+[[:space:]]*', ' '), '[[:space:]]+', ' '))) = lowerUTF8(trimBoth(replaceRegexpAll(replaceRegexpAll('{{device_model}}', '[[:space:]]*-+[[:space:]]*', ' '), '[[:space:]]+', ' ')))
 {% endif %}
 {% if app_version %}
 AND app_version = '{{app_version}}'

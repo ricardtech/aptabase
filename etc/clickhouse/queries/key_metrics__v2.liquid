@@ -1,4 +1,4 @@
-SELECT uniqExact(user_id) / (date_diff('day', min(min), max(max)) + if(date_diff('day', min(min), max(max)) = 0, 1, 0)) AS DailyUsers,
+SELECT uniqExact(user_id) / (date_diff('day', min(min), max(max)) + 1) AS DailyUsers,
        uniqExact(session_id) as Sessions,
        if(isNaN(median(max - min)), 0, median(max - min)) as DurationSeconds,
        sum(count) as Events
@@ -24,7 +24,7 @@ FROM (
     AND os_name = '{{os_name}}'
     {% endif %}
     {% if device_model %}
-    AND device_model = '{{device_model}}'
+    AND lowerUTF8(trimBoth(replaceRegexpAll(replaceRegexpAll(device_model, '[[:space:]]*-+[[:space:]]*', ' '), '[[:space:]]+', ' '))) = lowerUTF8(trimBoth(replaceRegexpAll(replaceRegexpAll('{{device_model}}', '[[:space:]]*-+[[:space:]]*', ' '), '[[:space:]]+', ' ')))
     {% endif %}
     {% if app_version %}
     AND app_version = '{{app_version}}'

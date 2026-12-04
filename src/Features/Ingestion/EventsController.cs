@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aptabase.Features.GeoIP;
 using Aptabase.Features.Ingestion.Buffer;
 using Microsoft.AspNetCore.Cors;
@@ -338,6 +339,7 @@ public class EventsController : Controller
             OSName = body.SystemProps.OSName ?? "",
             OSVersion = body.SystemProps.OSVersion ?? "",
             DeviceModel = body.SystemProps.DeviceModel ?? "",
+            InstallId = ExtractInstallId(stringProps),
             Locale = body.SystemProps.Locale ?? "",
             AppVersion = body.SystemProps.AppVersion ?? "",
             EngineName = body.SystemProps.EngineName ?? "",
@@ -350,6 +352,26 @@ public class EventsController : Controller
             NumericProps = numericProps.ToJsonString(),
             IsDebug = body.SystemProps.IsDebug,
         };
+    }
+
+    /// <summary>
+    /// Resolve a identidade estável do dispositivo antes de gravar no ClickHouse.
+    /// O cliente deve enviar `install_id`; mantemos aliases legados para não perder
+    /// instalações antigas que já mandavam `Código do Dispositivo`/`device_id`.
+    /// </summary>
+    private static string ExtractInstallId(JsonObject props)
+    {
+        foreach (var key in new[] { "install_id", "InstallId", "installId", "Código do Dispositivo", "device_id", "DeviceId" })
+        {
+            if (props.TryGetPropertyValue(key, out var node) && node is JsonValue value && value.TryGetValue<string>(out var text))
+            {
+                var normalized = text.Trim();
+                if (!string.IsNullOrEmpty(normalized))
+                    return normalized.Truncate(180, "...");
+            }
+        }
+
+        return "";
     }
 
     private static readonly System.Text.RegularExpressions.Regex BotRegex = new System.Text.RegularExpressions.Regex(

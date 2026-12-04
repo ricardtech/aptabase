@@ -1,6 +1,7 @@
-import { Link, useSearchParams } from "react-router-dom";
 import { IconX } from "@tabler/icons-react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Country } from "./dashboard/Country";
+import { Device } from "./dashboard/Device";
 import { OS } from "./dashboard/OS";
 
 type ChipProps = {
@@ -37,6 +38,7 @@ export function CurrentFilters() {
   const appVersion = searchParams.get("appVersion") || "";
   const eventName = searchParams.get("eventName") || "";
   const osName = searchParams.get("osName") || "";
+  const deviceModel = searchParams.get("deviceModel") || "";
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
@@ -55,6 +57,12 @@ export function CurrentFilters() {
       {osName && (
         <FilterChip removeProperty="osName">
           <OS name={osName} />
+        </FilterChip>
+      )}
+      {deviceModel && (
+        <FilterChip removeProperty="deviceModel">
+          <span>Dispositivo =</span>
+          <Device name={deviceModel} />
         </FilterChip>
       )}
       {countryCode && (

@@ -1,7 +1,7 @@
 # 📘 Documentação Oficial Completa — Aptabase (Ecossistema Ricard Tech)
 
-> **Versão Documentada**: **`v2.8.6`** (Frontend SPA + Backend ASP.NET Core .NET 10)  
-> **Imagem Docker Oficial**: `alaxricard/aptabase:2.8.6` (`alaxricard/aptabase:latest`)  
+> **Versão Documentada**: **`v2.8.7`** (Frontend SPA + Backend ASP.NET Core .NET 10)  
+> **Imagem Docker Oficial**: `alaxricard/aptabase:2.8.7` (`alaxricard/aptabase:latest`)  
 > **Repositórios (Triplo-Push)**: GitHub (`ricardtech/aptabase`) · GitLab (`ricard-tech/aptabase`) · Forgejo (`RicardTech/Aptabase`)  
 > **Última Atualização**: 04/12/2026  
 > **Público-Alvo**: Fundador/Operador, Engenheiros de Software e **qualquer Assistente de IA** (ChatGPT, Claude, OpenCode, Gemini, Cursor, Windsurf, etc.) que assuma a manutenção ou evolução deste projeto em uma nova sessão sem acesso ao histórico de conversas anteriores.
@@ -78,7 +78,7 @@ Aptabase/
 ├── CLAUDE.md                               # Guia técnico base herdado
 ├── CONTRIBUTING.md                         # Diretrizes de contribuição
 ├── Dockerfile                              # Build multi-stage (.NET 10 SDK + Bun + ASP.NET 10)
-├── docker-compose.yml                      # Stack self-hosted (postgres + clickhouse + aptabase:2.8.6)
+├── docker-compose.yml                      # Stack self-hosted (postgres + clickhouse + aptabase:2.8.7)
 ├── DOCUMENTACAO_COMPLETA.md                # Esta documentação oficial completa
 ├── Makefile                                # Atalho `make dev` (backend + frontend paralelos)
 ├── README.md                               # Documentação de entrada e Docker Compose rápido
@@ -135,7 +135,7 @@ src/
 ├── e2e/health.spec.ts                      # Teste E2E base de saúde e navegação
 └── webapp/
     ├── main.tsx / router.tsx               # Entrypoint React + React Router com lazy routes
-    ├── version.ts                          # `APP_VERSION = "v2.8.6"`, `COPYRIGHT_LABEL`
+    ├── version.ts                          # `APP_VERSION = "v2.8.7"`, `COPYRIGHT_LABEL`
     ├── analytics.ts                        # Auto-instrumentação interna do próprio painel
     ├── atoms/                              # Estado Jotai: `date-atoms.ts`, `location-atoms.ts`, `widgets-atoms.ts`
     ├── components/                         # UI reutilizável (Radix UI, Chart, LazyLoad, PwaPrompt, UpdateNotifier, etc.)
@@ -265,6 +265,7 @@ src/
     "deviceModel": "TCL Smart TV"
   },
   "props": {
+    "install_id": "identificador-estavel-da-instalacao",
     "Canal": "Premiere Clubes",
     "IP do Cliente": "177.x.x.x",
     "Cidade": "São Paulo",
@@ -273,6 +274,7 @@ src/
   }
 }
 ```
+- **Identidade do dispositivo (`install_id`)**: o servidor resolve a identidade em cascata `install_id` → `InstallId`/`installId` → `Código do Dispositivo` → `device_id` → `DeviceId`, grava o valor em `events.install_id` e usa essa coluna nas consultas (fallback por JSON só para linhas históricas). `install_id` deve ser estável entre aberturas; `session_id` continua sendo por sessão.
 - **Respostas**:
   - `200 OK` (`{}`): evento aceito e enfileirado no `InMemoryEventBuffer`.
   - `200 OK` (JSON explicativo): chave ausente, desconhecida ou conta bloqueada — rejeitado antes do parse e contabilizado em `RejectionStats` (evita retry infinito em SDKs clientes).
@@ -326,6 +328,7 @@ Executadas automaticamente no startup via **FluentMigrator** (`RunMigrations()` 
 ### 4.2 ClickHouse — Schemas (`etc/clickhouse/0001..0006`) e Queries (`etc/clickhouse/queries/`)
 Executadas automaticamente no boot via `ClickHouseMigrationRunner.cs`:
 - **`0001` & `0004` (`events`)**: Tabela analítica principal (`app_id`, `timestamp`, `session_id`, `event_name`, `os_name`, `os_version`, `device_model`, `locale`, `app_version`, `app_build_number`, `sdk_version`, `country_code`, `region_name`, `string_props`, `numeric_props`, `is_debug`).
+- **`0008` (`install_id`)**: adiciona `events.install_id String DEFAULT ''`; a identidade é resolvida na ingestão e as queries priorizam a coluna física, mantendo fallback JSON para linhas históricas.
 - **`0002` (`monthly_usage_v1_mv`)**: Materialized View de contagem mensal de eventos por app.
 - **`0003` (`sessions_live_v1`)**: Estrutura de sessões ao vivo na última hora.
 - **`0005` & `0006` (`error_events`)**: Armazenamento de erros com `severity`, `kind`, `error_type`, `error_message`, `stack_trace` e metadados.
@@ -495,22 +498,23 @@ cd /home/alaxricard/Documentos/Projetos/Aptabase && /home/alaxricard/Documentos/
 ### 8.4 Build e Publicação no Docker Hub + Atualização no SRV01BR
 ```bash
 cd /home/alaxricard/Documentos/Projetos/Aptabase
-docker build -t alaxricard/aptabase:2.8.6 -t alaxricard/aptabase:latest .
-docker push alaxricard/aptabase:2.8.6 && docker push alaxricard/aptabase:latest
+docker build -t alaxricard/aptabase:2.8.7 -t alaxricard/aptabase:latest .
+docker push alaxricard/aptabase:2.8.7 && docker push alaxricard/aptabase:latest
 ```
 No servidor **SRV01BR**:
 ```bash
-docker pull alaxricard/aptabase:2.8.6 && docker compose up -d
+docker pull alaxricard/aptabase:2.8.7 && docker compose up -d
 ```
 
 ---
 
 ## 9. Estado Atual do Projeto (04/12/2026)
 
-- **Versão em Produção (`v2.8.6`)**:
+- **Versão em Produção (`v2.8.7`)**:
   - Sincronizado com `aptabase/aptabase` (`upstream/main`), incluindo proteções contra esgotamento de conexões PostgreSQL (`IngestionCache` Single-Flight e `DailyUserHasher` com `SemaphoreSlim`), rejeição pré-parse com HTTP 200 para interromper loops de SDKs e `RejectionStats` limitado.
   - Otimizações de abertura e leveza aplicadas (`v2.8.5`): unificação de `queryKey` no TanStack Query (`useAnalyticsQueries.ts`), preload em idle (`ConsoleLayout.tsx`) e cache `IMemoryCache` de 20s no `StatsController.cs`.
   - Correção de serialização de `undefined`/`null` em `api.ts` (`v2.8.6`), restaurando os cards **Top Filmes, Séries & TV** e **Top Campeonatos & Jogos ao Vivo** para apps de streaming (`Play Max`), mantendo apps não-streaming (`CDN Proxy`, `Omni Gestor`, `Pay Hub`, `Loja de Aplicativos`) limpos.
+  - **Identidade de dispositivos (`v2.8.7`)**: `install_id` resolvido na ingestão e persistido em `events.install_id` (migration `0008`), com clientes PlayMax v7/Native, Max Vision, PlayMax Linux e Pay_Hub enviando identidade estável; o painel separa **Dispositivos**, **Sessões** e **Eventos**.
   - Tooling moderno configurado: **Biome**, **Vitest**, **Playwright** e **Lucide React**.
 - **Pendências Conhecidas (Backlog Futuro, Não Bloqueantes)**:
   - Ajustar a assinatura do construtor em `tests/UnitTests/Features/ErrorReporting/ErrorsControllerQuotaTests.cs` (adicionar `Mock.Of<GeoIPClient>()` ou parâmetro faltante após adição de `GeoIPClient` no `ErrorsController`) para que toda a suíte `Aptabase.UnitTests.csproj` compile e execute 100%.

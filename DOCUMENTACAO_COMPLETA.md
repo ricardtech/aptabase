@@ -1,7 +1,7 @@
 # 📘 Documentação Oficial Completa — Aptabase (Ecossistema Ricard Tech)
 
-> **Versão Documentada**: **`v2.8.6`** (Frontend SPA + Backend ASP.NET Core .NET 10)  
-> **Imagem Docker Oficial**: `alaxricard/aptabase:2.8.6` (`alaxricard/aptabase:latest`)  
+> **Versão Documentada**: **`v2.8.7`** (Frontend SPA + Backend ASP.NET Core .NET 10)  
+> **Imagem Docker Oficial**: `alaxricard/aptabase:2.8.7` (`alaxricard/aptabase:latest`)  
 > **Repositórios (Triplo-Push)**: GitHub (`ricardtech/aptabase`) · GitLab (`ricard-tech/aptabase`) · Forgejo (`RicardTech/Aptabase`)  
 > **Última Atualização**: 04/12/2026  
 > **Público-Alvo**: Fundador/Operador, Engenheiros de Software e **qualquer Assistente de IA** (ChatGPT, Claude, OpenCode, Gemini, Cursor, Windsurf, etc.) que assuma a manutenção ou evolução deste projeto em uma nova sessão sem acesso ao histórico de conversas anteriores.
@@ -78,7 +78,7 @@ Aptabase/
 ├── CLAUDE.md                               # Guia técnico base herdado
 ├── CONTRIBUTING.md                         # Diretrizes de contribuição
 ├── Dockerfile                              # Build multi-stage (.NET 10 SDK + Bun + ASP.NET 10)
-├── docker-compose.yml                      # Stack self-hosted (postgres + clickhouse + aptabase:2.8.6)
+├── docker-compose.yml                      # Stack self-hosted (postgres + clickhouse + aptabase:2.8.7)
 ├── DOCUMENTACAO_COMPLETA.md                # Esta documentação oficial completa
 ├── Makefile                                # Atalho `make dev` (backend + frontend paralelos)
 ├── README.md                               # Documentação de entrada e Docker Compose rápido
@@ -135,7 +135,7 @@ src/
 ├── e2e/health.spec.ts                      # Teste E2E base de saúde e navegação
 └── webapp/
     ├── main.tsx / router.tsx               # Entrypoint React + React Router com lazy routes
-    ├── version.ts                          # `APP_VERSION = "v2.8.6"`, `COPYRIGHT_LABEL`
+    ├── version.ts                          # `APP_VERSION = "v2.8.7"`, `COPYRIGHT_LABEL`
     ├── analytics.ts                        # Auto-instrumentação interna do próprio painel
     ├── atoms/                              # Estado Jotai: `date-atoms.ts`, `location-atoms.ts`, `widgets-atoms.ts`
     ├── components/                         # UI reutilizável (Radix UI, Chart, LazyLoad, PwaPrompt, UpdateNotifier, etc.)
@@ -215,6 +215,7 @@ src/
 | `GET` | `/api/_stats/top-countries` | `top_n__v2` (`country_code`, `UniqueSessions`) | ⚡ 20s |
 | `GET` | `/api/_stats/top-osversions` | `top_n__v2` (`os_version`, `UniqueSessions`) | ⚡ 20s |
 | `GET` | `/api/_stats/top-devices` | `top_n__v2` (`device_model`, `UniqueSessions`) | ⚡ 20s |
+| `GET` | `/api/_stats/top-devices-detailed` | `top_devices__v2` (Dispositivos / Sessões / Eventos por modelo) | ⚡ 20s |
 | `GET` | `/api/_stats/top-operatingsystems` | `top_n__v2` (`os_name`, `UniqueSessions`) | ⚡ 20s |
 | `GET` | `/api/_stats/top-regions` | `top_n__v2` (`region_name`, `UniqueSessions`) | ⚡ 20s |
 | `GET` | `/api/_stats/top-events` | `top_n__v2` (`event_name`, `TotalEvents`) | ⚡ 20s |
@@ -233,9 +234,13 @@ src/
   - `GET /api/v0/apps/{appId}/errors`
   - `GET /api/v0/apps/{appId}/errors/types`
   - `GET /api/v0/apps/{appId}/errors/{errorId}`
-- **Alertas (Customização Ricard Tech — `AlertsController.cs`)**:
-  - `GET / PUT /api/apps/{appId}/alerts` (configura WhatsGo URL/Instância/Token/Telefone e Telegram BotToken/ChatId + flags `NotifyCriticalErrors` e `NotifyDailySummary`)
+- **Alertas (Customização Ricard Tech — `AlertsController.cs` + `GlobalAlertsController.cs`)**:
+  - `GET / PUT /api/apps/{appId}/alerts` (configura WhatsGo URL/Instância/Token/Telefone e Telegram BotToken/ChatId + flags `NotifyCriticalErrors`, `NotifyDailySummary` e `UseGlobal`)
   - `POST /api/apps/{appId}/alerts/test-whatsgo` e `/test-telegram`
+  - `GET / PUT /api/alerts/global` (configuração **única** que vale para todos os apps)
+  - `POST /api/alerts/global/test-whatsgo` e `/test-telegram`
+  - Resolução de precedência: `app_alert_settings.use_global = true` → herda a linha global; `false` → usa a configuração própria do app. O transporte comum fica em `AlertSender.cs`.
+  - **Permissão**: como a linha global guarda tokens compartilhados, apenas o **proprietário da instância** (primeiro usuário cadastrado) pode ler/alterar `/api/alerts/global`; os demais recebem `403`.
 - **Exportação & RustFS/S3 (`ExportController.cs` & `S3ExportController.cs`)**:
   - `GET /api/_export/usage` e `GET /api/_export/download`
   - `GET / PUT /api/apps/{appId}/export/s3`
@@ -265,6 +270,7 @@ src/
     "deviceModel": "TCL Smart TV"
   },
   "props": {
+    "install_id": "identificador-estavel-da-instalacao",
     "Canal": "Premiere Clubes",
     "IP do Cliente": "177.x.x.x",
     "Cidade": "São Paulo",
@@ -273,6 +279,10 @@ src/
   }
 }
 ```
+- **Identidade do dispositivo (`install_id`)**: contrato recomendado para todos os SDKs. O servidor resolve a identidade em cascata `install_id` → `InstallId`/`installId` → `Código do Dispositivo` → `device_id` → `DeviceId`, grava o valor resolvido na coluna física `events.install_id` e usa essa coluna nas consultas (o fallback por `JSONExtractString` só é avaliado quando a coluna está vazia). Assim:
+  - `install_id` deve ser estável entre aberturas do app (Android: Android ID com hash; Linux: `/etc/machine-id` com hash; backend: identificador da instalação/tenant).
+  - `session_id` continua sendo por sessão e **não** serve para contar dispositivos.
+  - Clientes antigos que não enviam `install_id` continuam funcionando pelo fallback (sem necessidade de migração imediata).
 - **Respostas**:
   - `200 OK` (`{}`): evento aceito e enfileirado no `InMemoryEventBuffer`.
   - `200 OK` (JSON explicativo): chave ausente, desconhecida ou conta bloqueada — rejeitado antes do parse e contabilizado em `RejectionStats` (evita retry infinito em SDKs clientes).
@@ -321,13 +331,15 @@ Executadas automaticamente no startup via **FluentMigrator** (`RunMigrations()` 
 | `app_requests` | `0012` | Solicitações de acesso a aplicativos compartilhados |
 | `data_protection_keys` | `0015` | Chaves XML do ASP.NET Core DataProtection (mantém sessões/cookies válidos entre reinícios de container) |
 | `app_export_settings` | `0016`, `0018` | Configurações S3 / RustFS por app (`s3_endpoint`, `s3_bucket`, `s3_region`, `s3_access_key`, `s3_secret_key`, `enabled`, `last_exported_at`) |
-| `app_alert_settings` | `0017` | Configurações WhatsGo e Telegram por app (`whatsgo_*`, `telegram_*`, `notify_critical_errors`, `notify_daily_summary`) |
+| `app_alert_settings` | `0017`, `0019` | Configurações WhatsGo e Telegram por app (`whatsgo_*`, `telegram_*`, `notify_critical_errors`, `notify_daily_summary`, `use_global`) |
+| `platform_alert_settings` | `0019` | Configuração **global** de alertas (linha singleton `id = 1`) herdada por todos os apps |
 
 ### 4.2 ClickHouse — Schemas (`etc/clickhouse/0001..0006`) e Queries (`etc/clickhouse/queries/`)
 Executadas automaticamente no boot via `ClickHouseMigrationRunner.cs`:
 - **`0001` & `0004` (`events`)**: Tabela analítica principal (`app_id`, `timestamp`, `session_id`, `event_name`, `os_name`, `os_version`, `device_model`, `locale`, `app_version`, `app_build_number`, `sdk_version`, `country_code`, `region_name`, `string_props`, `numeric_props`, `is_debug`).
+- **`0008` (`install_id`)**: adiciona `events.install_id String DEFAULT ''`. A identidade é resolvida na borda (`EventsController.ExtractInstallId`) e gravada na coluna física, evitando `JSONExtractString(install_id)` sobre todas as linhas em consultas de alto volume. O default `''` mantém compatibilidade com linhas históricas e o runner reaplica a migration de forma idempotente em cada boot.
 - **`0002` (`monthly_usage_v1_mv`)**: Materialized View de contagem mensal de eventos por app.
-- **`0003` (`sessions_live_v1`)**: Estrutura de sessões ao vivo na última hora.
+- **`0003` + `0007` (`sessions_live_v1`)**: Estrutura de sessões ao vivo na última hora. O `0007` recria a view **depois** do `0004` para expor `device_model` sem quebrar bancos que já rodaram o `0003` original.
 - **`0005` & `0006` (`error_events`)**: Armazenamento de erros com `severity`, `kind`, `error_type`, `error_message`, `stack_trace` e metadados.
 
 ### 4.3 Inventário Completo de Templates Liquid (ClickHouse — `etc/clickhouse/queries/`)
@@ -337,8 +349,9 @@ Todas as consultas analíticas são carregadas e cacheadas em memória (`Concurr
 | :--- | :--- | :--- |
 | `key_metrics__v2.liquid` | `GET /api/_stats/metrics` | Usuários únicos diários, sessões, eventos e duração média (atual e período anterior) |
 | `key_metrics_periodic__v2.liquid` | `GET /api/_stats/periodic` | Série temporal agrupada por `Hour`, `Day` ou `Month` para o gráfico principal |
-| `top_n__v2.liquid` | `GET /api/_stats/top-*` | Ranking por coluna dinâmica (`country_code`, `os_name`, `os_version`, `device_model`, `region_name`, `event_name`, `app_version`, `app_build_number`) |
-| `top_props__v2.liquid` | `GET /api/_stats/top-props` | Extrai chaves/valores de `string_props` e agregações (`median`, `min`, `max`, `sum`) de `numeric_props` via `JSONExtractKeysAndValues` + `LEFT ARRAY JOIN` |
+| `top_n__v2.liquid` | `GET /api/_stats/top-*` | Ranking por coluna dinâmica (`country_code`, `os_name`, `os_version`, `device_model`, `region_name`, `event_name`, `app_version`, `app_build_number`), com `UniqueSessions`, `UniqueUsers` ou `TotalEvents` |
+| `top_devices__v2.liquid` | `GET /api/_stats/top-devices-detailed` | Por modelo normalizado: **Dispositivos** (`install_id` → `Código do Dispositivo` → `device_id` → `user_id`), **Sessões** (`session_id`) e **Eventos** (`count()`), em colunas separadas |
+| `top_props__v2.liquid` | `GET /api/_stats/top-props` | Extrai `string_props` e `numeric_props` via `JSONExtractKeysAndValues` + `LEFT ARRAY JOIN`, agregando `count`, `median`, `min`, `max` e `sum` por chave/valor, com filtro normalizado de `device_model` e `LIMIT 5000` |
 | `live_geo__v1.liquid` | `GET /api/_stats/live-geo` | Usuários ativos na última hora agrupados por `country_code` e `region_name` |
 | `live_sessions__v1.liquid` | `GET /api/_stats/live-sessions` | Sessões ativas na última hora com `DeviceModel`, `OsName`, `OsVersion` |
 | `live_session_details__v1.liquid` | `GET /api/_stats/live-session-details` | Linha do tempo detalhada de eventos de uma sessão |
@@ -434,6 +447,7 @@ Definidas em `src/Features/EnvSettings.cs` e injetadas via `docker-compose.yml` 
 | `AUTH_SECRET` | ✅ | Chave aleatória usada na assinatura de tokens de sessão |
 | `REGION` | ❌ | Região (`SH` por padrão para Self-Hosted; `EU`/`US` habilita billing cloud) |
 | `ERROR_QUOTA_ENABLED` | ❌ | Ativa cota de erros por app (`false` por padrão) |
+| `EVENTS_RETENTION_DAYS` | ❌ | Retenção de eventos brutos e erros no ClickHouse, em dias (`90` por padrão). Aplicada na TTL das linhas (`EventRow`/`ErrorRow`) e no `ALTER TABLE ... MODIFY TTL` de `events`/`error_events` no boot |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_ADDRESS` | ❌ | Configuração de envio de e-mails transacionais |
 | `OAUTH_GITHUB_CLIENT_ID` / `SECRET` | ❌ | Login social GitHub (callback: `{BASE_URL}/api/_auth/github/callback`) |
 | `OAUTH_GOOGLE_CLIENT_ID` / `SECRET` | ❌ | Login social Google |
@@ -460,7 +474,11 @@ Definidas em `src/Features/EnvSettings.cs` e injetadas via `docker-compose.yml` 
      ```
 7. **Sem `.10` ou `.11` no Versionamento**:
    - Ao chegar no patch `.9` (ex.: `v2.8.9`), a próxima versão deve obrigatoriamente incrementar o *minor* e zerar o *patch* (`v2.9.0`).
-8. **Gerenciamento Obrigatório no Vikunja + Triplo-Push**:
+8. **`device_model` é texto livre enviado pelo SDK**:
+   - Nunca agrupe/filtre `device_model` cru: normalize com `lowerUTF8(trimBoth(replaceRegexpAll(...)))` (como em `top_n__v2`, `top_devices__v2`, `key_metrics*` e `top_props__v2`), senão o mesmo aparelho aparece como várias linhas.
+   - **Dispositivos ≠ Sessões**: `session_id` é gerado no cliente e muda a cada abertura/timeout, portanto `uniqExact(session_id)` mede aberturas, não aparelhos. Use `top_devices__v2` (install_id → MAC → device_id → user_id) e exiba as três colunas separadas.
+   - **`install_id` materializado**: a identidade é resolvida uma única vez na ingestão (`EventsController.ExtractInstallId`) e persistida em `events.install_id`. As queries usam `if(notEmpty(install_id), install_id, coalesce(...))`, de modo que eventos novos leem uma coluna String indexável em vez de fazer `JSONExtractString` sobre o JSON inteiro. O fallback JSON permanece apenas para linhas históricas. Requer a migration `0008`, aplicada automaticamente no boot.
+9. **Gerenciamento Obrigatório no Vikunja + Triplo-Push**:
    - Toda tarefa técnica no projeto **Aptabase (Telemetry)** (ID `35`, identificador `APTABASE`) deve ser registrada no Vikunja com prioridade, prazo com hora ISO 8601, etiquetas adequadas e responsável **Antigravity Bot** (`user_id: 3`, username `bot-antigravity`).
 
 ---
@@ -495,22 +513,29 @@ cd /home/alaxricard/Documentos/Projetos/Aptabase && /home/alaxricard/Documentos/
 ### 8.4 Build e Publicação no Docker Hub + Atualização no SRV01BR
 ```bash
 cd /home/alaxricard/Documentos/Projetos/Aptabase
-docker build -t alaxricard/aptabase:2.8.6 -t alaxricard/aptabase:latest .
-docker push alaxricard/aptabase:2.8.6 && docker push alaxricard/aptabase:latest
+docker build -t alaxricard/aptabase:2.8.7 -t alaxricard/aptabase:latest .
+docker push alaxricard/aptabase:2.8.7 && docker push alaxricard/aptabase:latest
 ```
 No servidor **SRV01BR**:
 ```bash
-docker pull alaxricard/aptabase:2.8.6 && docker compose up -d
+docker pull alaxricard/aptabase:2.8.7 && docker compose up -d
 ```
 
 ---
 
 ## 9. Estado Atual do Projeto (04/12/2026)
 
-- **Versão em Produção (`v2.8.6`)**:
+- **Alterações não lançadas (working tree)**:
+  - Card **Dispositivos** passou a exibir três colunas distintas (Dispositivos / Sessões / Eventos) via `top_devices__v2.liquid` + `/_stats/top-devices-detailed`; o filtro por `deviceModel` voltou a funcionar em todo o dashboard e ganhou chip em `CurrentFilters`.
+  - Modelos são agrupados de forma normalizada (`Moore Threads - MTT S80` ≡ `Moore Threads MTT S80`) e a métrica fabricada **“Novos Usuários”** foi removida da UI.
+  - **Alertas globais** (`platform_alert_settings` + `/api/alerts/global`) com override por app via `use_global`; transporte unificado em `AlertSender`.
+  - **Retenção** padrão de 90 dias, configurável por `EVENTS_RETENTION_DAYS`, cobrindo `events` e `error_events`.
+  - Validado com `tsc` + `vite build` (frontend) e `docker build --target server` (backend).
+- **Versão em Produção (`v2.8.7`)**:
   - Sincronizado com `aptabase/aptabase` (`upstream/main`), incluindo proteções contra esgotamento de conexões PostgreSQL (`IngestionCache` Single-Flight e `DailyUserHasher` com `SemaphoreSlim`), rejeição pré-parse com HTTP 200 para interromper loops de SDKs e `RejectionStats` limitado.
   - Otimizações de abertura e leveza aplicadas (`v2.8.5`): unificação de `queryKey` no TanStack Query (`useAnalyticsQueries.ts`), preload em idle (`ConsoleLayout.tsx`) e cache `IMemoryCache` de 20s no `StatsController.cs`.
   - Correção de serialização de `undefined`/`null` em `api.ts` (`v2.8.6`), restaurando os cards **Top Filmes, Séries & TV** e **Top Campeonatos & Jogos ao Vivo** para apps de streaming (`Play Max`), mantendo apps não-streaming (`CDN Proxy`, `Omni Gestor`, `Pay Hub`, `Loja de Aplicativos`) limpos.
+  - **Identidade de dispositivos (`v2.8.7`)**: `install_id` resolvido na ingestão e persistido em `events.install_id` (migration `0008`), com clientes PlayMax v7/Native, Max Vision, PlayMax Linux e Pay_Hub enviando identidade estável; o painel separa **Dispositivos**, **Sessões** e **Eventos**.
   - Tooling moderno configurado: **Biome**, **Vitest**, **Playwright** e **Lucide React**.
 - **Pendências Conhecidas (Backlog Futuro, Não Bloqueantes)**:
   - Ajustar a assinatura do construtor em `tests/UnitTests/Features/ErrorReporting/ErrorsControllerQuotaTests.cs` (adicionar `Mock.Of<GeoIPClient>()` ou parâmetro faltante após adição de `GeoIPClient` no `ErrorsController`) para que toda a suíte `Aptabase.UnitTests.csproj` compile e execute 100%.

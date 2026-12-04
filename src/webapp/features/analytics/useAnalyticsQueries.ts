@@ -19,6 +19,7 @@ export function useTopEventPropsQuery(appId: string, eventName = "") {
   const countryCode = searchParams.get("countryCode") || "";
   const appVersion = searchParams.get("appVersion") || "";
   const osName = searchParams.get("osName") || "";
+  const deviceModel = searchParams.get("deviceModel") || "";
 
   return useQuery({
     queryKey: [
@@ -31,6 +32,7 @@ export function useTopEventPropsQuery(appId: string, eventName = "") {
       appVersion,
       eventName,
       osName,
+      deviceModel,
     ],
     queryFn: () =>
       topEventProps({
@@ -43,6 +45,7 @@ export function useTopEventPropsQuery(appId: string, eventName = "") {
         appVersion,
         ...(eventName ? { eventName } : {}),
         osName,
+        deviceModel,
       }),
     staleTime: ANALYTICS_STALE_TIME_MS,
     enabled: !!startDateIso && !!endDateIso && !!granularity,
@@ -61,6 +64,7 @@ export function useTopEventsQuery(appId: string, eventName = "") {
   const countryCode = searchParams.get("countryCode") || "";
   const appVersion = searchParams.get("appVersion") || "";
   const osName = searchParams.get("osName") || "";
+  const deviceModel = searchParams.get("deviceModel") || "";
 
   return useQuery({
     queryKey: [
@@ -73,6 +77,7 @@ export function useTopEventsQuery(appId: string, eventName = "") {
       appVersion,
       eventName,
       osName,
+      deviceModel,
     ],
     queryFn: () =>
       topEvents({
@@ -85,6 +90,7 @@ export function useTopEventsQuery(appId: string, eventName = "") {
         appVersion,
         eventName,
         osName,
+        deviceModel,
       }),
     staleTime: ANALYTICS_STALE_TIME_MS,
     enabled: !!startDateIso && !!endDateIso && !!granularity,

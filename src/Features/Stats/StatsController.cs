@@ -49,6 +49,14 @@ public record TopNItem
     public double Value { get; set; }
 }
 
+public record DeviceStatsItem
+{
+    public string Name { get; set; } = "";
+    public ulong Devices { get; set; }
+    public ulong Sessions { get; set; }
+    public ulong Events { get; set; }
+}
+
 public record EventPropKeys
 {
     public string[] StringKeys { get; set; } = Array.Empty<string>();
@@ -110,6 +118,7 @@ public record SessionTimeline
 public enum TopNValue
 {
     UniqueSessions,
+    UniqueUsers,
     TotalEvents
 }
 
@@ -158,6 +167,7 @@ public record QueryArgs
             Granularity = Granularity,
             CountryCode = CountryCode,
             OsName = OsName,
+            DeviceModel = DeviceModel,
             EventName = EventName,
             AppVersion = AppVersion,
         };
@@ -235,6 +245,36 @@ public class StatsController : Controller
     public async Task<IActionResult> TopDevices([FromQuery] QueryParams body, CancellationToken cancellationToken)
     {
         return await TopN("device_model", body.Granularity ?? GranularityEnum.Hour, TopNValue.UniqueSessions, body, cancellationToken);
+    }
+
+    /// <summary>
+    /// Devolve, por modelo de dispositivo normalizado, as três leituras ao mesmo tempo:
+    /// dispositivos estimados (install_id → MAC/Código do Dispositivo → device_id → user_id),
+    /// sessões distintas e total de eventos.
+    /// Evita a ambiguidade do card antigo, que exibia sessões sob o título "Dispositivos".
+    /// </summary>
+    [HttpGet("/api/_stats/top-devices-detailed")]
+    public async Task<IActionResult> TopDevicesDetailed([FromQuery] QueryParams body, CancellationToken cancellationToken)
+    {
+        var query = body.Parse();
+        var cacheKey = BuildStatsCacheKey("top-devices-detailed", query, "All");
+
+        var rows = await GetOrCreateCachedAsync(cacheKey, async () =>
+        {
+            var result = await _queryClient.NamedQueryAsync<DeviceStatsItem>("top_devices__v2", new {
+                date_from = query.DateFrom?.ToString("yyyy-MM-dd HH:mm:ss"),
+                date_to = query.DateTo?.ToString("yyyy-MM-dd HH:mm:ss"),
+                app_id = query.AppId,
+                event_name = query.EventName,
+                os_name = query.OsName,
+                app_version = query.AppVersion,
+                country_code = query.CountryCode,
+                device_model = query.DeviceModel,
+            }, cancellationToken);
+            return result.ToList();
+        });
+
+        return Ok(rows);
     }
 
     [HttpGet("/api/_stats/top-operatingsystems")]

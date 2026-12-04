@@ -92,6 +92,10 @@ public class EnvSettings
     // Variable Name: ERROR_QUOTA_ENABLED (default: false). Not yet enabled.
     public bool ErrorQuotaEnabled { get; private set; }
 
+    // Maximum number of days that raw events and error events are kept.
+    // Variable Name: EVENTS_RETENTION_DAYS (default: 90)
+    public int EventsRetentionDays { get; private set; } = 90;
+
     public static EnvSettings Load()
     {
         var isDevelopment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development";
@@ -128,7 +132,9 @@ public class EnvSettings
             // But during development, it's at ../etc
             EtcDirectoryPath = Directory.Exists("./etc") ? "./etc" : "../etc",
 
-            ErrorQuotaEnabled = GetBool("ERROR_QUOTA_ENABLED")
+            ErrorQuotaEnabled = GetBool("ERROR_QUOTA_ENABLED"),
+
+            EventsRetentionDays = GetPositiveInt("EVENTS_RETENTION_DAYS", 90)
         };
     }
 
@@ -153,6 +159,12 @@ public class EnvSettings
         if (int.TryParse(value, out var result))
             return result;
         return 0;
+    }
+
+    private static int GetPositiveInt(string name, int fallback)
+    {
+        var value = GetInt(name);
+        return value > 0 ? value : fallback;
     }
 
     private static bool GetBool(string name)

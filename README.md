@@ -81,7 +81,7 @@ services:
       retries: 5
 
   aptabase:
-    image: alaxricard/aptabase:2.8.6
+    image: alaxricard/aptabase:2.8.7
     restart: always
     ports:
       - "127.0.0.1:8190:8080"
@@ -90,6 +90,7 @@ services:
       AUTH_SECRET: ${AUTH_SECRET}
       DATABASE_URL: Server=aptabase_db;Port=5432;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Database=${POSTGRES_DB}
       CLICKHOUSE_URL: Host=aptabase_events_db;Port=8123;Username=${CLICKHOUSE_USER};Password=${CLICKHOUSE_PASSWORD}
+      EVENTS_RETENTION_DAYS: ${EVENTS_RETENTION_DAYS:-90}
     networks:
       - aptabase-net
     depends_on:
@@ -108,6 +109,14 @@ volumes:
   events-db-data:
     driver: local
 ```
+
+---
+
+## 🗓️ Retenção de Dados
+
+O fork mantém eventos brutos por **90 dias** por padrão (antes o código usava 5 anos para builds release).
+O valor pode ser ajustado com a variável `EVENTS_RETENTION_DAYS`; o backend aplica o mesmo prazo na
+coluna `ttl` de cada evento e na TTL da tabela ClickHouse (`events` e `error_events`) na inicialização.
 
 ---
 
