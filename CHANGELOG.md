@@ -16,7 +16,7 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
   - Publicação da imagem completa baseada no estágio `final` do `Dockerfile` (corrigindo o loop de restart da `2.8.7` causado por build no estágio `server`).
 
 ### 📊 Métricas de Código
-- **Total**: **27.399 linhas** de código em **358 arquivos-fonte** (`149` `.cs` · `171` `.tsx` · `35` `.ts` · `3` `.css`).
+- **Total**: **28.488 linhas** de código em **366 arquivos-fonte** (`155` `.cs` · `173` `.tsx` · `35` `.ts` · `3` `.css`).
 
 ---
 
