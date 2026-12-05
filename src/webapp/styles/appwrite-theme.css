@@ -1,0 +1,78 @@
+/*
+ * Variáveis de Design Inspiradas no Appwrite
+ * -----------------------------------------
+ * Mantém os mesmos nomes de variáveis de colors.css para compatibilidade total
+ * com todos os componentes existentes. Apenas os VALORES são substituídos
+ * pela paleta do Console do Appwrite (rosa/magenta + superfícies escuras azuladas).
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Appwrite light: fundo muito claro, superfícies brancas, primary pink */
+  --background: 240 20% 99%;
+  --foreground: 222 30% 12%;
+  --muted: 240 20% 96%;
+  --muted-foreground: 220 12% 46%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 30% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 30% 12%;
+  --border: 220 18% 90%;
+  --input: 220 18% 88%;
+  --secondary: 240 20% 96%;
+  --secondary-foreground: 222 30% 14%;
+  --accent: 336 100% 96%;
+  --accent-foreground: 336 84% 42%;
+  --destructive: 0 78% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 69% 34%;
+  --success-foreground: 0 0% 100%;
+  --warning: 32 95% 44%;
+  --warning-foreground: 0 0% 100%;
+  --chart-highlight: rgb(240, 46, 101, 0.08);
+  --ring: 336 100% 59%; /* Appwrite pink #f02e65 */
+  --radius: 0.75rem; /* Appwrite usa cantos mais arredondados */
+
+  /* Tokens específicos do Appwrite (novos, não conflitam) */
+  --aw-primary: 336 100% 59%; /* #f02e65 */
+  --aw-primary-hover: 336 88% 52%;
+  --aw-surface: 0 0% 100%;
+  --aw-sidebar: 0 0% 100%;
+  --aw-border: 220 18% 91%;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Appwrite dark: #06080d fundo, #12161f superfície */
+  --background: 222 37% 4%; /* #06080d */
+  --foreground: 210 40% 98%;
+  --muted: 222 30% 9%;
+  --muted-foreground: 216 14% 58%;
+  --popover: 222 30% 8%; /* #12161f */
+  --popover-foreground: 210 40% 98%;
+  --card: 222 30% 8%;
+  --card-foreground: 210 40% 98%;
+  --border: 220 22% 15%;
+  --input: 220 22% 16%;
+  --secondary: 222 25% 11%;
+  --secondary-foreground: 210 40% 96%;
+  --accent: 336 60% 16%;
+  --accent-foreground: 336 100% 78%;
+  --destructive: 0 72% 52%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 60% 45%;
+  --success-foreground: 0 0% 100%;
+  --warning: 32 92% 52%;
+  --warning-foreground: 0 0% 100%;
+  --chart-highlight: rgb(255, 255, 255, 0.06);
+  --ring: 336 100% 64%;
+  --radius: 0.75rem;
+
+  --aw-primary: 336 100% 64%;
+  --aw-primary-hover: 336 100% 70%;
+  --aw-surface: 222 30% 8%;
+  --aw-sidebar: 222 34% 6%;
+  --aw-border: 220 22% 15%;
+}

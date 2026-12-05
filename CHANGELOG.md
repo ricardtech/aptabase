@@ -20,6 +20,45 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v2.9.1] - 05/12/2026
+
+### 🎨 Redesign Completo (Estilo Appwrite) — 3 Fases
+- **Fase 1 (redesign)**: Novos tokens de cor/tipografia estilo Appwrite (`appwrite-theme.css` — pink `#f02e65`, fundo `#06080d`, superfícies `#12161f`, radius `0.75rem`); sidebar, KPI cards, `PageHeading` e grid do painel atualizados.
+- **Fase 2 (Properties)**: Classificação dos apps em **Aplicativos Android** (PlayMax, Max Vision, IBO One, IBO Player Pro, YouTivi) / **Web** (CDN Proxy, DeskMax CRM, Loja de Aplicativos, Omni Gestor, Pay Hub, Vikunja) / **Servidor**; `AppSelector` agrupado por categoria; **Card de Erros Críticos** em destaque; **Guia de instalação Web** estilo Appwrite (trecho de script com App-Key preenchido).
+- **Fase 3 (Novas métricas, retrocompatíveis)**: `Referrer` extraído do header HTTP e persistido como propriedade (sem contrato novo); endpoints `/api/_stats/traffic-sources` e `/api/_stats/engajamento`; queries `traffic_sources__v1.liquid` e `engagement__v1.liquid` (taxa de rejeição e visualizações por visita); widgets **Fontes de Tráfego** e **Engajamento** no painel. Zero migration de schema.
+
+### 📚 Documentação
+- **`DOCUMENTACAO_COMPLETA.md` reescrita (982 linhas)**: documentação oficial completa e detalhada, estilo Omni_Gestor porém muito mais abrangente, cobrindo 22 seções (visão não-técnica, arquitetura, stack, inventário de diretórios, servidor, API completa, pipeline de ingestão, ClickHouse, interface, design system, auth/billing, alertas, retenção/LGPD, config, deploy Dokploy, testes, histórico, estado atual, **guia para IAs sem contexto**, troubleshooting e métricas reais). Sincronizada em `docs/DOCUMENTACAO_COMPLETA.md`.
+
+### 📊 Métricas de Código
+- **Total**: **29.088 linhas** de código em **370 arquivos-fonte** (`155` `.cs` · `177` `.tsx` · `34` `.ts` · `4` `.css`).
+- **Templates ClickHouse**: `23` arquivos `.liquid` (592 linhas) · **Migrations**: `8` arquivos `.sql` (122 linhas).
+- **Documentação**: `63` arquivos `.md` (9.117 linhas).
+
+---
+
+## [v2.9.0] - 05/12/2026
+
+### 🛠️ Correções
+- **Imagem Docker corrigida**: A imagem anterior (`2.8.9`) foi buildada com `--target server` (que não define ENTRYPOINT e herda `CMD ["/bin/bash"]`), fazendo o container sair imediatamente e entrar em restart loop (502 Bad Gateway). Agora a imagem é buildada com `--target final`, que define `ENTRYPOINT ["dotnet", "Aptabase.dll"]`.
+- **ClickHouse Migration Runner**: Corrigido filtro de arquivos para executar estritamente scripts `*.sql`, impedindo que arquivos de configuração `.xml` (como `disable_system_logs.xml`) fossem interpretados incorretamente como SQL pelo Dapper.
+- **Economia de 3.5GB preservada**: `disable_system_logs.xml` continua aplicado pelo Docker Compose em `/etc/clickhouse-server/config.d/`.
+
+### 📊 Métricas de Código
+- **Total**: **28.485 linhas** de código em **366 arquivos-fonte** (`155` `.cs` · `173` `.tsx` · `33` `.ts` · `5` `.css`).
+
+---
+
+## [v2.8.9] - 05/12/2026
+
+### 🛠️ Correções
+- **ClickHouse Migration Runner**: Corrigido filtro de arquivos para executar estritamente scripts `*.sql`, impedindo que arquivos de configuração `.xml` (como `disable_system_logs.xml`) fossem interpretados incorretamente como SQL pelo Dapper (evitando o crash 502 Bad Gateway no boot).
+
+### 📊 Métricas de Código
+- **Total**: **28.485 linhas** de código em **366 arquivos-fonte** (`155` `.cs` · `173` `.tsx` · `33` `.ts` · `5` `.css`).
+
+---
+
 ## [v2.8.7] - 04/12/2026
 
 ### 🛠️ Correções
@@ -44,7 +83,7 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ### 🧩 Identidade de Dispositivos (`install_id`)
 - **Contrato novo `install_id`**: resolvido na borda e persistido na coluna física `events.install_id` (migration `0008`), em vez de `JSONExtractString` sobre `string_props` em cada consulta. A cascata é `install_id` → `Código do Dispositivo` → `device_id`/`DeviceId` → `user_id`, mantendo compatibilidade com eventos históricos.
-- **Clientes atualizados**: PlayMax v7 (Java), Max Vision (Kotlin), PlayMax Native (Kotlin) e PlayMax Linux (Node.js) passam a enviar `install_id` estável (Android ID / machine-id com hash); Pay_Hub backend envia o `install_id` do host. `session_id` continua sendo por sessão.
+- **Clientes atualizados**: PlayMax v7 (Java), Max Vision (Kotlin), PlayMax Native (Kotlin) e PlayMax Linux (Node.js) passam a enviar `install_id` estável (Android ID / machine-id com hash); Pay_Hub servidor envia o `install_id` do host. `session_id` continua sendo por sessão.
 - **Correções de contrato nos clientes**: Max Vision e PlayMax Native passaram a enviar `systemProps` (antes `systemProperties`), `appBuildNumber` como string e `timestamp` ISO-8601 (antes epoch em milissegundos), fazendo os eventos voltarem a ser aceitos e indexados corretamente.
 
 ### 🗓️ Retenção
@@ -58,7 +97,7 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 ## [v2.8.6] - 28/11/2026
 
 ### 🛠️ Correções
-- **Restauração dos Dados nos Cards de Streaming & Esportes (`api.ts` / `useAnalyticsQueries.ts`)**:
+- **Restauração dos Dados nos Cards de transmissão & Esportes (`api.ts` / `useAnalyticsQueries.ts`)**:
   - Corrigida a serialização de parâmetros `undefined` e `null` em `api.get()` (`src/webapp/fns/api.ts`), impedindo que `new URLSearchParams()` enviasse `eventName=undefined` na query de `/_stats/top-props` (o que fazia o ClickHouse filtrar `AND event_name = 'undefined'` e zerar `Top Filmes, Séries & TV` e `Top Campeonatos & Jogos ao Vivo`).
   - Omitido o parâmetro `eventName` em `useTopEventPropsQuery` quando vazio.
 
@@ -75,7 +114,7 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
   - Unificadas as `queryKey` de tempo real (`["live-geo", ...]` e `["live-sessions", ...]`) no `RealtimeGaugeCard.tsx` com `LiveViewPage` e `RecentSessionsList`.
 - **Preload de Chunks em Idle (`ConsoleLayout.tsx`)**:
   - Implementado pré-carregamento em segundo plano (`requestIdleCallback` com fallback) dos chunks `DashboardPage` e `chart.js` logo após a autenticação, eliminando o *waterfall* de rede na transição para o painel.
-- **Cache Curto em Memória no Backend (`StatsController.cs`)**:
+- **Cache Curto em Memória no servidor (`StatsController.cs`)**:
   - Adicionado cache `IMemoryCache` de 20 segundos (`GetOrCreateCachedAsync`) nos endpoints `/_stats/top-props`, `/_stats/top-*` (`TopN`) e `/_stats/metrics` (`KeyMetrics`), reduzindo drasticamente a carga de `top_props__v2`, `top_n__v2` e `key_metrics__v2` no ClickHouse ao alternar entre aplicativos ou recarregar o painel.
 
 ### 📊 Métricas de Código
@@ -96,7 +135,7 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ### 🚀 Novidades e Melhorias
 - **Classificação Automática de Esportes, Campeonatos e Jogos ao Vivo (`sports-classifier.ts`)**:
-  - Adicionado classificador inteligente no frontend para detectar automaticamente partidas ao vivo (`HH:MM - Time A x Time B`), jogos de vôlei/Superliga/VNL, campeonatos (`Brasileirão`, `Libertadores`, `Copa do Brasil`, `Champions League`, `NBA`, `UFC`, etc.) e canais esportivos dedicados (`Premiere`, `SporTV`, `ESPN`, `CazéTV`, `Combate`, `TNT Sports`, etc.) a partir da propriedade genérica `"Canal"`.
+  - Adicionado classificador inteligente no interface para detectar automaticamente partidas ao vivo (`HH:MM - Time A x Time B`), jogos de vôlei/Superliga/VNL, campeonatos (`Brasileirão`, `Libertadores`, `Copa do Brasil`, `Champions League`, `NBA`, `UFC`, etc.) e canais esportivos dedicados (`Premiere`, `SporTV`, `ESPN`, `CazéTV`, `Combate`, `TNT Sports`, etc.) a partir da propriedade genérica `"Canal"`.
   - Funciona retroativamente com dados existentes no ClickHouse e para todos os players (Play Max, IBO Player Pro, IBO One, etc.) sem exigir alterações nos aplicativos clientes.
 - **Separação Limpa no `VodMediaWidget` (`Top Canais`)**:
   - Exclusão automática de títulos de partidas ao vivo da aba **Top Canais**, mantendo-os centralizados no card **Top Campeonatos & Jogos ao Vivo**.
@@ -111,8 +150,8 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 - **Isolamento de Canais de Jogos no SportsWidget**:
   - Remoção de filtros genéricos (`canal`, `nome do canal`, `📺 canal`) da aba de canais de transmissão esportiva, restringindo a chaves estritamente ligadas a partidas (`canal transmissão`, `canal de jogo`, `canal do jogo`).
   - Evita repetição e poluição visual de canais de TV normais (Globo, etc.) no card de esportes, mantendo-os centralizados no card dedicado de Mídia VOD & TV.
-- **Suporte Automático a Streaming no Max Vision**:
-  - Inclusão do app **Max Vision** (`max vision` e `maxvision`) na lista nativa de detecção de players de streaming no dashboard (`hasSportsTelemetry`).
+- **Suporte Automático a transmissão no Max Vision**:
+  - Inclusão do app **Max Vision** (`max vision` e `maxvision`) na lista nativa de detecção de players de transmissão no painel (`hasSportsTelemetry`).
 - **Elevação de Versão**:
   - Atualização do painel e assets SPA para a versão `v2.8.2`.
 
@@ -145,9 +184,9 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
   - **Preservação de filtros na navegação**:
     - Ao abrir as sessões de usuários, os filtros aplicados na barra de URL são devidamente preservados.
 
-- **Detecção Inteligente e Estrita de Telemetria de Streaming**:
-  - **Eliminação de contaminação cruzada**: Corrigido bug de persistência em `localStorage` que fazia com que aplicativos de sites, APIs ou sistemas gerais (ex: CDN Proxy, Omni Gestor, Pay Hub e Loja de Aplicativos) fossem incorretamente marcados como apps de streaming.
-  - **Critérios estritos de mídia**: Remoção de palavras genéricas soltas (`canal`, `jogo`, `reprodução`). Os widgets de *Top Filmes, Séries & TV* e *Top Campeonatos & Jogos ao Vivo* agora são exibidos exclusivamente quando há propriedades e eventos de streaming reais ou quando o app é um player de mídia/streaming reconhecido (como o Play Max).
+- **Detecção Inteligente e Estrita de Telemetria de transmissão**:
+  - **Eliminação de contaminação cruzada**: Corrigido bug de persistência em `localStorage` que fazia com que aplicativos de sites, APIs ou sistemas gerais (ex: CDN Proxy, Omni Gestor, Pay Hub e Loja de Aplicativos) fossem incorretamente marcados como apps de transmissão.
+  - **Critérios estritos de mídia**: Remoção de palavras genéricas soltas (`canal`, `jogo`, `reprodução`). Os widgets de *Top Filmes, Séries & TV* e *Top Campeonatos & Jogos ao Vivo* agora são exibidos exclusivamente quando há propriedades e eventos de transmissão reais ou quando o app é um player de mídia/transmissão reconhecido (como o Play Max).
   - Adicionados aliases de identificação no widget de canais de transmissão (`canal`, `nome do canal`, `📺 canal`).
 
 - **Tooling e Qualidade de Código**:
@@ -174,4 +213,4 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 ## [v2.5.0] - 2026-09-18
 
 ### 🚀 Melhorias
-- Persistência e detecção de telemetria para cards de streaming.
+- Persistência e detecção de telemetria para cards de transmissão.

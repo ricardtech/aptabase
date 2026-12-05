@@ -7,9 +7,11 @@ export function NavCategory(props: Props) {
   return (
     <div>
       {props.title && (
-        <span className="text-xs tracking-tight font-medium ml-2 leading-6 text-muted-foreground">{props.title}</span>
+        <span className="block text-[10px] font-semibold uppercase tracking-wider ml-3 mb-2 leading-4 text-muted-foreground/70">
+          {props.title}
+        </span>
       )}
-      <nav className="space-y-0.5">{props.children}</nav>
+      <nav className="space-y-1">{props.children}</nav>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Application, useApps, useCurrentApp } from ".";
+import { CATEGORY_META, groupAppsByCategory } from "./app-categories";
 import { Listbox, Transition } from "@headlessui/react";
 import { Fragment } from "react";
 import { IconSelector } from "@tabler/icons-react";
@@ -28,6 +29,13 @@ function StyledOption(props: OptionProps) {
 }
 
 const Divider = () => <div className="border-t my-1" />;
+
+/** Cabeçalho de categoria no estilo Appwrite */
+const CategoryHeader = ({ label }: { label: string }) => (
+  <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+    {label}
+  </div>
+);
 
 export function AppSelector() {
   const { apps } = useApps();
@@ -64,12 +72,18 @@ export function AppSelector() {
               leaveFrom="opacity-100"
               leaveTo="opacity-0"
             >
-              <Listbox.Options className="absolute z-10 mt-1 max-h-80 w-60 overflow-auto border rounded-md bg-background py-1 shadow-lg text-sm focus-ring">
-                {apps.map((app) => (
-                  <StyledOption key={app.id} value={app}>
-                    <AppIcon className="w-5 h-5 mr-1" iconPath={app.iconPath} />
-                    <span className="block truncate">{app.name}</span>
-                  </StyledOption>
+              <Listbox.Options className="absolute z-10 mt-1 max-h-96 w-64 overflow-auto border rounded-xl bg-popover py-1 shadow-xl text-sm focus-ring">
+                {groupAppsByCategory(apps).map((group, index) => (
+                  <div key={group.category}>
+                    {index > 0 && <Divider />}
+                    <CategoryHeader label={CATEGORY_META[group.category].label} />
+                    {group.apps.map((app) => (
+                      <StyledOption key={app.id} value={app}>
+                        <AppIcon className="w-5 h-5 mr-1" iconPath={app.iconPath} />
+                        <span className="block truncate">{app.name}</span>
+                      </StyledOption>
+                    ))}
+                  </div>
                 ))}
               </Listbox.Options>
             </Transition>

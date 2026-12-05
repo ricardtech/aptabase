@@ -22,6 +22,9 @@ import { VodMediaWidget } from "./dashboard/VodMediaWidget";
 import { WidgetContainer } from "./dashboard/WidgetContainer";
 import { EventsChartWidget } from "./dashboard/custom-widgets/EventsChartWidget";
 import { RealtimeGaugeCard } from "./dashboard/RealtimeGaugeCard";
+import { CriticalErrorsCard } from "./dashboard/CriticalErrorsCard";
+import { TrafficSourcesWidget } from "./dashboard/TrafficSourcesWidget";
+import { EngagementWidget } from "./dashboard/EngagementWidget";
 import { DateFilterContainer } from "./date-filters/DateFilterContainer";
 import { MainChartWidget } from "./key_metrics/MainChartWidget";
 import { AppLockedContent } from "./locked/AppLockedContent";
@@ -187,29 +190,47 @@ export function Component() {
           <CurrentFilters />
         </div>
 
+        {/* Card de Erros Críticos em destaque (Appwrite-style) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <CriticalErrorsCard appId={app.id} />
+        </div>
+
+        {/* Engagement + Fontes de Tráfego (Fase 3) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-border p-5 bg-card shadow-sm">
+            <h3 className="mb-4 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+              Engajamento
+            </h3>
+            <EngagementWidget appId={app.id} />
+          </div>
+          <div className="rounded-xl border border-border p-5 bg-card shadow-sm">
+            <TrafficSourcesWidget appId={app.id} />
+          </div>
+        </div>
+
         {/* Grade de Cards do Painel */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* 1. Gráfico Principal de Eventos (Largura Total) */}
-          <div className="md:col-span-2 rounded-lg border border-border p-4 bg-card shadow-sm">
+          <div className="md:col-span-2 rounded-xl border border-border p-5 bg-card shadow-sm transition-shadow hover:shadow-md">
             <MainChartWidget {...props} />
           </div>
 
           {/* 2. Países e Sistemas Operacionais (Linha 1) */}
           <LazyLoad key="country">
-            <div className="rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+            <div className="rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
               <CountryWidget {...props} />
             </div>
           </LazyLoad>
 
           <LazyLoad key="os">
-            <div className="rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+            <div className="rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
               <OSWidget {...props} />
             </div>
           </LazyLoad>
 
           {/* 3. Dispositivos e Top Esportes (Se houver telemetria esportiva) ou Dispositivos e Eventos (Se for Web/Site) */}
           <LazyLoad key="device">
-            <div className="rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+            <div className="rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
               <DeviceWidget {...props} />
             </div>
           </LazyLoad>
@@ -217,26 +238,26 @@ export function Component() {
           {hasSportsTelemetry ? (
             <>
               <LazyLoad key="sports-games">
-                <div className="rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+                <div className="rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
                   <SportsWidget appId={app.id} />
                 </div>
               </LazyLoad>
 
               <LazyLoad key="vod-media">
-                <div className="rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+                <div className="rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
                   <VodMediaWidget appId={app.id} />
                 </div>
               </LazyLoad>
 
               {/* 4. Eventos e Versões do App */}
               <LazyLoad key="event">
-                <div className="rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+                <div className="rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
                   <EventWidget appId={app.id} />
                 </div>
               </LazyLoad>
 
               <LazyLoad key="version">
-                <div className="rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+                <div className="rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
                   <VersionWidget {...props} />
                 </div>
               </LazyLoad>
@@ -244,13 +265,13 @@ export function Component() {
           ) : (
             <>
               <LazyLoad key="event">
-                <div className="rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+                <div className="rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
                   <EventWidget appId={app.id} />
                 </div>
               </LazyLoad>
 
               <LazyLoad key="version">
-                <div className="md:col-span-2 rounded-lg border border-border p-4 bg-card h-full shadow-sm">
+                <div className="md:col-span-2 rounded-xl border border-border p-5 bg-card h-full shadow-sm transition-shadow hover:shadow-md">
                   <VersionWidget {...props} />
                 </div>
               </LazyLoad>
@@ -258,7 +279,7 @@ export function Component() {
           )}
 
           {/* 5. Usuários no Momento (Largura Total) */}
-          <div className="md:col-span-2 rounded-lg border border-border p-4 bg-card shadow-sm">
+          <div className="md:col-span-2 rounded-xl border border-border p-5 bg-card shadow-sm transition-shadow hover:shadow-md">
             <RealtimeGaugeCard appId={app.id} className="border-0 shadow-none p-0 bg-transparent" />
           </div>
 

@@ -28,22 +28,34 @@ export function Metric(props: Props) {
   return (
     <Container
       className={twJoin(
-        "inline-flex flex-col text-center rounded p-2 min-w-[7rem]",
-        props.onClick && "hover:bg-accent"
+        "relative flex flex-col items-start text-left rounded-xl border border-border bg-card px-5 py-4 shadow-sm transition-all",
+        props.onClick && "hover:shadow-md hover:border-primary/40 cursor-pointer",
+        props.active && "border-primary/60 ring-1 ring-primary/20",
       )}
       onClick={props.onClick}
     >
-      <div className="text-2xl font-semibold w-full">
+      {/* Rótulo small uppercase estilo Appwrite */}
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+        {props.label}
+      </span>
+
+      {/* Número grande */}
+      <div className="mt-1 text-3xl font-semibold tracking-tight tabular-nums w-full">
         {props.format === "number" && props.current >= 1e3
           ? TooltipOnOverflow
           : formatNumber(props.current, props.format)}
       </div>
-      <div className="text-sm text-muted-foreground w-full">
-        {props.label}{" "}
-        <div className={twMerge("ml-1 p-1 inline-block rounded", props.activeClassName, !props.active && "hidden")} />
-      </div>
+
+      {/* Barra de ativa rosa no topo (Appwrite) */}
+      <div
+        className={twMerge(
+          "absolute top-0 left-5 right-5 h-0.5 rounded-full bg-primary transition-opacity",
+          !props.active && "opacity-0",
+        )}
+      />
+
       <GrowthIndicator
-        className="mt-1 w-full"
+        className="mt-2 text-xs"
         current={props.current}
         previous={props.previous}
         previousFormatted={`${formatNumber(props.previous ?? 0, props.format)} ${props.label.toLowerCase()}`}

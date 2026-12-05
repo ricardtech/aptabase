@@ -13,6 +13,19 @@ export type DeviceStatsItem = {
   events: number;
 };
 
+export type TrafficSourceItem = {
+  name: string;
+  value: number;
+};
+
+export type EngagementStats = {
+  sessions: number;
+  events: number;
+  bouncedSessions: number;
+  viewsPerVisit: number;
+  bounceRate: number;
+};
+
 export type QueryParams = {
   buildMode: "release" | "debug";
   appId: string;
@@ -56,6 +69,14 @@ export function topDevices(params: QueryParams): Promise<TopNItem[]> {
 
 export function topDevicesDetailed(params: QueryParams): Promise<DeviceStatsItem[]> {
   return api.get<DeviceStatsItem[]>(`/_stats/top-devices-detailed`, params);
+}
+
+export function trafficSources(params: QueryParams): Promise<TrafficSourceItem[]> {
+  return api.get<TrafficSourceItem[]>(`/_stats/traffic-sources`, params);
+}
+
+export function engagement(params: QueryParams): Promise<EngagementStats> {
+  return api.get<EngagementStats>(`/_stats/engagement`, params);
 }
 
 export function topEvents(params: QueryParams): Promise<TopNItem[]> {

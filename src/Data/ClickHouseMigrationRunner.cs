@@ -25,7 +25,7 @@ public class ClickHouseMigrationRunner : IClickHouseMigrationRunner
     public void MigrateUp()
     {
         var pathToMigrations = Path.Combine(_env.EtcDirectoryPath, "clickhouse");
-        var files = Directory.GetFiles(pathToMigrations).OrderBy(x => x);
+        var files = Directory.GetFiles(pathToMigrations, "*.sql").OrderBy(x => x);
         foreach (string file in files)
         {
             var content = File.ReadAllText(file);

@@ -91,7 +91,11 @@ public class EventsController : Controller
                     RegionName = string.Join(" · ", parts)
                 };
             }
-        }        var trackingEvent = NewTrackingEvent(app.Id, location.CountryCode, location.RegionName, location.IspName, location.Asn, clientIp, userAgent ?? "", body);
+        }
+
+        // Referrer (Fase 3): lido do header HTTP, sem exigir contrato novo no SDK.
+        var referrer = Request.Headers["Referer"].FirstOrDefault() ?? "";
+        var trackingEvent = NewTrackingEvent(app.Id, location.CountryCode, location.RegionName, location.IspName, location.Asn, clientIp, userAgent ?? "", body, referrer);
         _buffer.Add(ref trackingEvent);
 
         return Ok(new { });
@@ -173,7 +177,8 @@ public class EventsController : Controller
                     };
                 }
             }
-            return NewTrackingEvent(app.Id, location.CountryCode, location.RegionName, location.IspName, location.Asn, eventIp, userAgent ?? "", e);
+            var batchReferrer = e.Props?.RootElement.TryGetProperty("Referrer", out var refProp) == true ? refProp.GetString() ?? "" : "";
+            return NewTrackingEvent(app.Id, location.CountryCode, location.RegionName, location.IspName, location.Asn, eventIp, userAgent ?? "", e, batchReferrer);
         });
 
         _buffer.AddRange(ref trackingEvents);
@@ -314,12 +319,18 @@ public class EventsController : Controller
         return ("", "");
     }
 
-    private static TrackingEvent NewTrackingEvent(string appId, string countryCode, string regionName, string ispName, string asn, string clientIp, string userAgent, EventBody body)
+    private static TrackingEvent NewTrackingEvent(string appId, string countryCode, string regionName, string ispName, string asn, string clientIp, string userAgent, EventBody body, string referrer = "")
     {
         var (stringProps, numericProps) = body.SplitProps();
         if (!string.IsNullOrEmpty(clientIp) && !stringProps.ContainsKey("IP do Cliente") && !stringProps.ContainsKey("IP"))
         {
             stringProps["IP do Cliente"] = clientIp;
+        }
+
+        // Fase 3: referrer persistido como propriedade (sem contrato novo, sem migration).
+        if (!string.IsNullOrWhiteSpace(referrer) && !stringProps.ContainsKey("Referrer"))
+        {
+            stringProps["Referrer"] = referrer.Truncate(500, "...");
         }
 
         if (!string.IsNullOrEmpty(ispName) && !stringProps.ContainsKey("Provedor") && !stringProps.ContainsKey("ISP"))

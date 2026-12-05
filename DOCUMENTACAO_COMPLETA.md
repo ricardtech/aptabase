@@ -1,543 +1,982 @@
 # 📘 Documentação Oficial Completa — Aptabase (Ecossistema Ricard Tech)
 
-> **Versão Documentada**: **`v2.8.7`** (Frontend SPA + Backend ASP.NET Core .NET 10)  
-> **Imagem Docker Oficial**: `alaxricard/aptabase:2.8.7` (`alaxricard/aptabase:latest`)  
+> **Versão Documentada**: **`v2.9.1`** (interface React 18 SPA + Servidor ASP.NET Core .NET 10)  
+> **Imagem Docker Oficial**: `alaxricard/aptabase:2.9.1` (`alaxricard/aptabase:latest`)  
 > **Repositórios (Triplo-Push)**: GitHub (`ricardtech/aptabase`) · GitLab (`ricard-tech/aptabase`) · Forgejo (`RicardTech/Aptabase`)  
-> **Última Atualização**: 04/12/2026  
-> **Público-Alvo**: Fundador/Operador, Engenheiros de Software e **qualquer Assistente de IA** (ChatGPT, Claude, OpenCode, Gemini, Cursor, Windsurf, etc.) que assuma a manutenção ou evolução deste projeto em uma nova sessão sem acesso ao histórico de conversas anteriores.
+> **Servidor de Produção**: `srv01br` (82.38.28.209) — Dokploy + Postgres Central + Traefik + Cloudflare  
+> **Domínio de Produção**: `telemetry.ricardtech.top`  
+> **Última Atualização**: 05/12/2026  
+> **Público-Alvo**: Fundador/Operador, Engenheiros e **qualquer Assistente de IA** (ChatGPT, Claude, OpenCode, Gemini, Cursor, Windsurf, etc.) que assuma o desenvolvimento ou manutenção deste projeto em uma nova sessão **sem acesso ao histórico de conversas anteriores**.
 
 ---
 
-## 1. Visão Geral e Não-Técnica (Negócio, Produto e Operação)
+## Índice
 
-### 1.1 O que é o Aptabase (Ricard Tech Edition)?
-O **Aptabase** é a plataforma central de **Telemetria, Analytics em Tempo Real, Rastreamento de Erros e Inteligência de Uso** da Ricard Tech, rodando em infraestrutura própria (*Self-Hosted* no servidor **SRV01BR**, no Brasil, acessível via `https://telemetry.ricardtech.top`).
+1. [Visão Geral e Não-Técnica](#1-visão-geral-e-não-técnica)
+2. [Perfis de Usuário e Permissões](#2-perfis-de-usuário-e-permissões)
+3. [Arquitetura Geral (Diagrama)](#3-arquitetura-geral-diagrama)
+4. [Stack Tecnológica Completa](#4-stack-tecnológica-completa)
+5. [Estrutura de Diretórios (Inventário)](#5-estrutura-de-diretórios-inventário)
+6. [Servidor ASP.NET Core — Features](#6-servidor-aspnet-core--features)
+7. [API Endpoints Completos](#7-api-endpoints-completos)
+8. [Pipeline de Ingestão (Contrato Sagrado)](#8-pipeline-de-ingestão-contrato-sagrado)
+9. [ClickHouse — Schema, Migrations e Queries](#9-clickhouse--schema-migrations-e-queries)
+10. [interface React — Estrutura e Componentes](#10-interface-react--estrutura-e-componentes)
+11. [Design System (Estilo Appwrite)](#11-design-system-estilo-appwrite)
+12. [Autenticação, Billing e Multi-tenancy](#12-autenticação-billing-e-multi-tenancy)
+13. [Alertas Globais e por App (WhatsGo/Telegram)](#13-alertas-globais-e-por-app-whatsgo-e-telegram)
+14. [Retenção de Dados (90 dias) e LGPD](#14-retenção-de-dados-90-dias-e-lgpd)
+15. [Configuração e Variáveis de Ambiente](#15-configuração-e-variáveis-de-ambiente)
+16. [Deploy no Dokploy / srv01br](#16-deploy-no-dokploy--srv01br)
+17. [Testes e Validação](#17-testes-e-validação)
+18. [Histórico de Versões](#18-histórico-de-versões)
+19. [Estado Atual e Próximos Passos](#19-estado-atual-e-próximos-passos)
+20. [Guia para IAs — Como Continuar sem Contexto](#20-guia-para-ias--como-continuar-sem-contexto)
+21. [Troubleshooting (Problemas Já Resolvidos)](#21-troubleshooting-problemas-já-resolvidos)
+22. [Apêndice — Métricas Reais de Código](#apêndice--métricas-reais-de-código)
 
-Diferente de ferramentas genéricas de marketing focadas apenas em pageviews de sites (como Google Analytics ou Plausible), o Aptabase foi projetado para **aplicativos reais** (Android/Smart TV, Mobile, Desktop, Web Apps Vue/React e APIs) e **customizado pela Ricard Tech** para atender às necessidades específicas do ecossistema:
-- **Streaming & Smart TV (`Play Max`, `IBO Player Pro`, `IBO One`)**:
-  - Detecta automaticamente quais aplicativos são de streaming e exibe cards especializados de **Top Filmes, Séries & TV** (com consolidação inteligente de episódios sob o nome da série principal) e **Top Campeonatos & Jogos ao Vivo** (separando campeonatos, partidas ao vivo, vôlei/Superliga e canais esportivos sem duplicidade).
-- **Sistemas Web, Gateways & Infraestrutura (`Pay Hub`, `Omni Gestor`, `CDN Proxy`, `Loja de Aplicativos`, `Ricard Hub`)**:
-  - Exibe um painel limpo focado em sessões, usuários ativos, eventos de negócio, sistemas operacionais (incluindo distros Linux brasileiras como **BigLinux**, além de Windows, macOS, Android e Android TV), navegadores, provedores (ISP/ASN), mapa geográfico em tempo real e funis de conversão.
-- **Privacidade em Primeiro Lugar (LGPD / GDPR)**:
-  - Não armazena cookies invasivos nem dados pessoais rastreáveis de longo prazo para contagem de sessões: utiliza um **hash diário rotativo por aplicativo** (`DailyUserHasher`) com *salt* renovado por data UTC, descartando salts antigos automaticamente.
-- **Monitoramento Proativo de Erros & Alertas**:
-  - Captura exceções tratadas e não tratadas (`/api/v0/error`) e envia alertas críticos ou resumos diários diretamente para **WhatsApp (WhatsGo)** e **Telegram**.
-- **Exportação e Backup Analítico**:
-  - Exportação sob demanda (CSV/JSON/Parquet) e sincronização automatizada para storage compatível com **S3 / RustFS**.
+---
 
-### 1.2 Perfis de Usuários e Papéis no Sistema
-1. **Proprietário do Aplicativo (`Owner`)**:
-   - Cria aplicativos (`/api/_apps`), gera chaves `App-Key`, faz upload de ícones, transfere propriedade, configura alertas (WhatsGo/Telegram), configura exportação S3/RustFS e gerencia Feature Flags.
-2. **Usuário Convidado (`Shared User` via `app_shares`)**:
-   - Recebe acesso de leitura compartilhado a um ou mais aplicativos (ou solicita acesso via `app_requests`) para acompanhar métricas, sessões ao vivo, funis e erros.
-3. **Aplicativos Clientes / SDKs (`App-Key` Header)**:
-   - Consomem os endpoints públicos de ingestão (`/api/v0/event`, `/api/v0/events`, `/api/v0/error`, `/api/v0/feature-flags`) usando apenas a chave do aplicativo (`App-Key`), sem exigir login de usuário.
+## 1. Visão Geral e Não-Técnica
 
-### 1.3 Fluxo Operacional Completo (Ponta a Ponta)
+### 1.1 O que é o Aptabase (Fork Ricard Tech)?
+
+O **Aptabase** é uma plataforma de **telemetria e analytics auto-hospedada (auto-hospedado)**. Neste fork, ele é o **sistema central de observabilidade do ecossistema Ricard Tech**, responsável por coletar, armazenar, processar e exibir métricas de:
+
+- **Aplicativos Android e Android TV** (Play Max, Max Vision, IBO One, IBO Player Pro, YouTivi)
+- **Sites e painéis web** (CDN Proxy, Vikunja/Ricard Tasks, Loja de Aplicativos, Omni Gestor, Pay Hub, DeskMax CRM)
+- **Serviços servidor** (Pay_Hub servidor, via API)
+- **Erros críticos** (fatais) e exceções de todos esses sistemas
+
+**Em linguagem simples**: é o "painel de controle" que responde perguntas como:
+- Quantas pessoas usam cada app hoje?
+- Quais dispositivos (celular, tablet, Smart TV) estão mais ativos?
+- Quais canais/filmes/jogos são mais assistidos no Play Max?
+- Quais sites recebem mais visitantes e de onde eles vêm (Google, ChatGPT, direto)?
+- Quais erros fatais aconteceram e em qual versão do app?
+- Qual a taxa de rejeição (taxa de rejeição) e quantas views cada visita gera?
+
+### 1.2 Por que este fork existe? (Decisão de Negócio)
+
+A empresa evaluaou migrar para o **Appwrite Analytics** (lançado em Nov/2026), que tem um design moderno e bonito. A decisão tomada foi:
+
+> ✅ **NÃO migrar para o Appwrite.** Manter o Aptabase como servidor e **portar apenas o design** do Appwrite para o interface.
+
+**Motivos da decisão:**
+1. O Appwrite Analytics é **cloud-first e pago** (free: 50K eventos/30 dias; Pro: $3/100K eventos). O Aptabase auto-hospedado tem **retenção de 90 dias sem custo por evento**.
+2. O Appwrite é uma **plataforma BaaS completa** (PHP + Utopia-php + MariaDB + Redis + ClickHouse + workers + Traefik), consumindo vários GB de RAM e armazenamento no VPS. O Aptabase roda em **um único container .NET enxuto (256MB RAM)**.
+3. Migrar exigiria **reimplementar** ingestão, ClickHouse, alerts, cards customizados de transmissão/esportes, retenção e todos os SDKs já rodando.
+4. O design do Appwrite é **independe da linguagem** — foi possível copiar o visual (tokens, layout, componentes) mantendo o React 18 existente, com **zero risco aos SDKs**.
+
+**Conclusão**: O fork é o Aptabase com visual estilo Appwrite e correções de bugs reais, mantendo 100% de compatibilidade com as aplicações já em produção.
+
+### 1.3 O que mudou neste fork (resumo para operadores)
+
+| Item | Antes (v2.8.6) | Agora (v2.9.1) |
+|---|---|---|
+| Visual | Aptabase padrão | **Estilo Appwrite** (pink `#f02e65`, fundo `#06080d`) |
+| Card "Dispositivos" | Mostrava sessões sob rótulo errado | **3 colunas**: Dispositivos / Sessões / Eventos |
+| "Novos Usuários" | Métrica fabricada (`users * 0.4`) | **Removida** |
+| Identidade | `user_id` (hash diário) instável | **`install_id`** estável (fallback para MAC/device_id) |
+| Retenção | Padrão do upstream | **90 dias configurável** (`EVENTS_RETENTION_DAYS`) |
+| Alertas | Por app, travados até clicar em app | **Globais** + override por app, disponíveis na tela principal |
+| Erros críticos | Lista comum | **Card em destaque** no painel |
+| Fontes de tráfego | Não existia | **Widget de Referrer** (Google, AI, Social, Direto) |
+| engajamento | Não existia | **taxa de rejeição + visualizações por visita** |
+| properties | Apps soltos | **Agrupados**: Android / Web / Servidor |
+| Guia de instalação | Markdown genérico | **trecho de script pronto** com App-Key preenchido |
+
+### 1.4 Fluxo Operacional Simplificado
+
+```mermaid
+flowchart LR
+    A[App Android / Site / Servidor] -->|SDK envia evento| B[telemetry.ricardtech.top/api/v0/event]
+    B --> C[Validação + GeoIP + Bot check]
+    C --> D[InMemoryEventBuffer]
+    D --> E[BackgroundWriter]
+    E --> F[(ClickHouse - events)]
+    F --> G[Queries Liquid]
+    G --> H[API /_stats/*]
+    H --> I[Painel React estilo Appwrite]
+    E --> J[(PostgreSQL - apps, users, alerts)]
+    J --> I
+    F --> K[AlertBackgroundService]
+    K --> L[WhatsGo / Telegram]
+```
+
+---
+
+## 2. Perfis de Usuário e Permissões
+
+### 2.1 Tipos de Usuário
+
+| Perfil | Como é identificado | O que pode fazer |
+|---|---|---|
+| **Proprietário da Instância** | `is_instance_owner = true` no PostgreSQL | Configurar **Alertas Globais** (`/api/alerts/global`), gerenciar todos os apps, billing |
+| **Proprietário do App** | `hasOwnership = true` (tabela `app_shares` / `apps.user_id`) | Ver/editar configurações do app, alertas, exportar, compartilhar |
+| **Colaborador (somente leitura)** | Share em `app_shares` sem ownership | Ver painel e stats. **NÃO** pode ler/alterar credenciais de alerta (retorna 403) |
+| **Usuário sem app** | Conta recém-criada | Tela de onboarding para criar o primeiro app |
+
+### 2.2 Regra de Segurança Importante (já corrigida)
+
+> ⚠️ **Credenciais de alerta** (WhatsGo/Telegram) só podem ser lidas/alteradas pelo **proprietário do app ou da instância**. Usuários com compartilhamento somente leitura recebem **403**. Isso foi corrigido neste fork (antes podiam sobrescrever tokens).
+
+### 2.3 Responsáveis no Vikunja (MCP)
+
+O projeto usa Vikunja (`plane.ricardtech.top`) para gestão de tarefas. Regras configuradas em `AGENTS.md`:
+
+| Contexto | Responsável padrão | user_id |
+|---|---|---|
+| Antigravity (IDE) | `bot-antigravity` | 3 |
+| **OpenCode (este agente)** | `bot-OpenCode` | 4 |
+| Fallback | `AlaxRicard` | 1 |
+
+> ⚠️ **Não criar tarefas com `AlaxRicard` quando estiver usando OpenCode.** O bot do OpenCode (id 4) tem permissão em **todos os projetos** (tabela `users_projects` no `db_vikunja`, `permission = 2`).
+
+---
+
+## 3. Arquitetura Geral (Diagrama)
+
 ```mermaid
 flowchart TD
-    A[Apps Clientes: Play Max, Pay Hub, Omni Gestor, CDN Proxy] -->|POST /api/v0/event ou /events| B[ResolveAppKeyAttribute]
-    B -->|Chave ausente/desconhecida/bloqueada| C[Rejeição rápida em cache HTTP 200 + RejectionStats]
-    B -->|Chave válida| D[EventsController: Filtro Bots + Enriquecimento SO/Browser/GeoIP/ISP]
-    D --> E[InMemoryEventBuffer]
-    E -->|Flush periódico| F[DailyUserHasher: Hash anônimo diário com SemaphoreSlim]
-    F --> G[(ClickHouse: tabela events)]
-    A -->|POST /api/v0/error| H[ResolveErrorAppKeyAttribute -> ErrorsController]
-    H --> I[PiiSanitizer + InMemoryErrorBuffer]
-    I --> J[(ClickHouse: tabela error_events)]
-    J --> K[AlertBackgroundService]
-    K -->|Erro crítico / Resumo diário| L[WhatsGo WhatsApp & Telegram Bot]
-    M[Operador no Navegador / PWA] -->|GET /api/_stats/*| N[StatsController + IMemoryCache 20s]
-    N --> G
-    N -->|JSON consolidado| O[Frontend React + TanStack Query Unificado]
-    O --> P{App de Streaming?}
-    P -->|Sim - Play Max / mídia| Q[Exibe SportsWidget + VodMediaWidget]
-    P -->|Não - Sites / SaaS| R[Painel padrão limpo sem cards de mídia]
+    subgraph CLIENTES["Aplicações Cliente (não modificadas)"]
+        C1[Play Max - Java/Android]
+        C2[Max Vision - Kotlin/Android TV]
+        C3[PlayMax Linux - Node.js]
+        C4[Pay_Hub - TypeScript/Servidor]
+        C5[Sites Web - @aptabase/web]
+    end
+
+    subgraph SERVIDOR["srv01br - Dokploy"]
+        T[Traefik + Cloudflare<br/>telemetry.ricardtech.top]
+        APP[Aptabase .NET 10<br/>alaxricard/aptabase:2.9.1<br/>porta 8080]
+        CH[(ClickHouse 23.8<br/>events / error_events)]
+        PG[(Postgres Central<br/>db aptabase)]
+        R[Redis Central]
+        DOZ[Dozzle - logs]
+    end
+
+    subgraph ALERTAS["Notificação"]
+        W[WhatsGo]
+        TG[Telegram]
+    end
+
+    C1 --> T
+    C2 --> T
+    C3 --> T
+    C4 --> T
+    C5 --> T
+    T --> APP
+    APP --> CH
+    APP --> PG
+    APP --> R
+    APP --> W
+    APP --> TG
+    APP --> DOZ
 ```
+
+### 3.1 Componentes Principais
+
+| Componente | Tecnologia | Função |
+|---|---|---|
+| **Ingestão** | ASP.NET Core | Recebe eventos/erros, valida, enriquece (GeoIP, OS, bot), enfileira |
+| **Buffer** | `InMemoryEventBuffer` + BackgroundWritter | Escrita assíncrona em lotes no ClickHouse |
+| **ClickHouse** | 23.8.16.16 | Armazenamento analítico (colunar) com TTL de 90 dias |
+| **PostgreSQL** | 18-alpine | Dados relacionais (apps, usuários, alertas, billing, feature flags) |
+| **Queries Liquid** | Templates `.liquid` | 23 consultas parametrizadas (com escaping SQL) |
+| **interface** | React 18 + Vite 8 + Tailwind 3 | SPA servida pelo próprio .NET em `/wwwroot` |
+| **Alertas** | BackgroundService | Resolve global → override por app, envia WhatsGo/Telegram |
+| **Deploy** | Dokploy + Traefik + Cloudflare | Orquestração, TLS, proxy reverso |
 
 ---
 
-## 2. Arquitetura Técnica Detalhada
+## 4. Stack Tecnológica Completa
 
-### 2.1 Stack Tecnológica e Ferramental
-| Camada | Tecnologias e Bibliotecas | Versão / Detalhes |
-| :--- | :--- | :--- |
-| **Backend API & Workers** | C# / .NET 10 (`net10.0`), ASP.NET Core MVC/Minimal, Dapper, FluentMigrator, Scriban (templates Liquid), MaxMind GeoIP2, AWSSDK.S3 | `src/Aptabase.csproj` |
-| **Banco Relacional (Metadados)** | PostgreSQL 18 (`Npgsql`, DataProtection Keys em XML no banco, cache tabular, usuários, apps, alertas, S3) | `postgres:18-alpine` |
-| **Banco Analítico (Eventos/Erros)** | ClickHouse (`ClickHouse.Client`) com suporte alternativo opcional a Tinybird | `clickhouse/clickhouse-server:23.8.16.16-alpine` |
-| **Frontend Web / PWA** | React 18.2, TypeScript 5.2, Vite 8.3 (`@vitejs/plugin-react-swc` + Rolldown em Rust), TailwindCSS 3.4, Radix UI, Jotai, TanStack Query v5, React Router v6, Chart.js 4.4, `@tabler/icons-react`, `lucide-react` | `src/package.json` |
-| **Runtime & Package Manager JS** | **Bun** (`oven/bun:1.4.2-alpine` no Docker, `1.4.x` local) | Build em ~2–12s (`tsc && vite build`) |
-| **Qualidade & Testes** | **Biome** (`@biomejs/biome@2.5.15`), **Vitest** (`^3.0.0`), **Playwright** (`@playwright/test@^1.64.0`), **xUnit + Moq** (`.NET`) | `biome.json`, `playwright.config.ts`, `tests/` |
-| **Containerização** | Docker Multi-stage (`server` .NET SDK 10 -> `webapp` Bun 1.4.2 -> `final` ASP.NET 10 Runtime com `TZ=America/Sao_Paulo`) | `Dockerfile`, `docker-compose.yml` |
+### 4.1 servidor
 
-### 2.2 Estrutura Completa de Pastas — Raiz e Backend (`src/`)
-```text
+| Item | Versão | Onde |
+|---|---|---|
+| Linguagem | C# / .NET 10 | `src/Aptabase.csproj` |
+| Framework | ASP.NET Core 10 (minimal + controllers) | `src/Program.cs` |
+| ORM / Acesso a dados | Dapper + ClickHouse.Client + Npgsql | `src/Data/DbContext.cs` |
+| Migrations SQL (Postgres) | FluentMigrator | `src/Data/Migrations/` |
+| Migrations (ClickHouse) | Runner customizado `.sql` | `src/Data/ClickHouseMigrationRunner.cs` |
+| Templates de query | DotLiquid | `etc/clickhouse/queries/*.liquid` |
+| Cache | `IMemoryCache` + Single-Flight | `src/Features/Cache/` |
+| Rate limiting | ASP.NET Core RateLimiter | `Program.cs` |
+| Auth | ASP.NET Core Identity + OAuth (Google/GitHub) + SuperTokens | `src/Features/Authentication/` |
+| GeoIP | MaxMind + arquivo local `etc/geoip/` | `src/Features/GeoIP/` |
+| Criptografia | `System.Security.Cryptography.Pkcs` pin `10.0.15` | `src/Aptabase.csproj` |
+
+### 4.2 interface
+
+| Item | Versão | Onde |
+|---|---|---|
+| Linguagem | TypeScript 5.2 (tipagem estrita) | `src/tsconfig.json` |
+| Framework | React 18.2 | `src/webapp/` |
+| Build | Vite 8.3 (`@vitejs/plugin-react-swc` + Rolldown em Rust) | `src/vite.config.ts` |
+| CSS | TailwindCSS 3.4 + PostCSS | `src/webapp/styles/` |
+| Componentes UI | Radix UI + Headless UI + `lucide-react` + `@tabler/icons-react` | `src/webapp/components/` |
+| Estado | Jotai + Jotai-location | `src/webapp/atoms/` |
+| Dados | TanStack Query v5 | `src/webapp/features/analytics/useAnalyticsQueries.ts` |
+| Gráficos | Chart.js 4.4 + plugin annotation | `src/webapp/features/analytics/key_metrics/` |
+| Roteamento | React Router v6 | `src/webapp/router.tsx` |
+| Testes | Vitest + Playwright | `src/package.json` |
+| Lint/Format | Biome 2.5 | `src/biome.json` |
+| PWA | manifest + service worker | `src/webapp/public/` |
+
+### 4.3 Infraestrutura
+
+| Item | Versão | Onde |
+|---|---|---|
+| Container .NET final | `mcr.microsoft.com/dotnet/aspnet:10.0` | `Dockerfile` (stage `final`) |
+| Container build | `mcr.microsoft.com/dotnet/sdk:10.0` | `Dockerfile` (stage `server`) |
+| Container interface build | `oven/bun:1.4.2-alpine` | `Dockerfile` (stage `webapp`) |
+| ClickHouse | `23.8.16.16-alpine` | `docker-compose.yml` |
+| Postgres | `18-alpine` | `docker-compose.yml` |
+| Orquestração | Dokploy (srv01br) | `/etc/dokploy/compose/analytics-aptabase-kvcjxo/` |
+| Proxy | Traefik + Cloudflare | `srv01br` |
+
+> ⚠️ **CRÍTICO**: O build da imagem **DEVE** usar `docker build --target final`. Usar `--target server` gera uma imagem sem ENTRYPOINT (herda `CMD ["/bin/bash"]`) que entra em restart loop e causa **502 Bad Gateway**. Isso já aconteceu e foi corrigido na v2.9.0.
+
+---
+
+## 5. Estrutura de Diretórios (Inventário)
+
+```
 Aptabase/
-├── biome.json                              # Configuração do linter e formatador Biome (em Rust)
-├── CHANGELOG.md                            # Histórico Keep a Changelog em PT-BR + Métricas de Código
-├── CLAUDE.md                               # Guia técnico base herdado
-├── CONTRIBUTING.md                         # Diretrizes de contribuição
-├── Dockerfile                              # Build multi-stage (.NET 10 SDK + Bun + ASP.NET 10)
-├── docker-compose.yml                      # Stack self-hosted (postgres + clickhouse + aptabase:2.8.7)
-├── DOCUMENTACAO_COMPLETA.md                # Esta documentação oficial completa
-├── Makefile                                # Atalho `make dev` (backend + frontend paralelos)
-├── README.md                               # Documentação de entrada e Docker Compose rápido
-├── docs/
-│   ├── DOCUMENTACAO_COMPLETA.md            # Cópia versionada desta documentação
-│   └── error-api-openapi.yaml              # Especificação OpenAPI da API de Error Reporting
+├── CHANGELOG.md                      # Histórico de versões (Keep a Changelog)
+├── DOCUMENTACAO_COMPLETA.md          # ESTA documentação (fonte normativa)
+├── README.md                         # README com badges e docker-compose de exemplo
+├── Dockerfile                        # Multi-stage: server (.NET) + webapp (Bun) + final
+├── docker-compose.yml                # Stack auto-hospedado (postgres + clickhouse + aptabase:2.9.1)
+├── AGENTS.md / CLAUDE.md             # Regras para IAs (framework Specsfy + Staff Engineer)
+├── .specsfy/                         # Contexto do framework Specsfy
 ├── etc/
 │   ├── clickhouse/
-│   │   ├── 0001-events.sql ... 0006-add_severity_kind_to_errors.sql  # DDL ClickHouse
-│   │   └── queries/*.liquid                # 20 templates Liquid executados via Scriban no ClickHouse
-│   ├── geoip/
-│   │   ├── GeoLite2-ASN.mmdb               # Base offline de ASN/Provedor (ISP)
-│   │   ├── GeoLite2-City.mmdb              # Base offline de Cidades/Coordenadas
-│   │   ├── GeoLite2-Country.mmdb           # Base offline de Países
-│   │   ├── coordinates.json                # Fallback de coordenadas geográficas
-│   │   └── iso3166-2.json                  # Códigos regionais ISO 3166-2
-│   └── tinybird/                           # Datasources, pipes e materializations para modo Tinybird
+│   │   ├── 0001-events.sql           # Schema da tabela events
+│   │   ├── 0002-monthly_usage_v1_mv.sql
+│   │   ├── 0003-sessions_live_v1.sql
+│   │   ├── 0004-add_device_model_to_events.sql
+│   │   ├── 0005-error_events.sql
+│   │   ├── 0006-add_severity_kind_to_errors.sql
+│   │   ├── 0007-sessions_live_v1_device_model.sql
+│   │   ├── 0008-add_install_id_to_events.sql
+│   │   ├── disable_system_logs.xml   # Config ClickHouse (economia de 3.5GB)
+│   │   └── queries/                  # 23 templates .liquid
+│   │       ├── top_devices__v2.liquid
+│   │       ├── top_n__v2.liquid
+│   │       ├── top_props__v2.liquid
+│   │       ├── key_metrics__v2.liquid
+│   │       ├── key_metrics_periodic__v2.liquid
+│   │       ├── traffic_sources__v1.liquid
+│   │       ├── engagement__v1.liquid
+│   │       └── ... (16 outros)
+│   └── geoip/                        # Dados GeoIP locais (coordinates.json)
 ├── src/
-│   ├── Aptabase.csproj                     # Projeto .NET 10 (ASP.NET Core + Web SPA em wwwroot)
-│   ├── Program.cs                          # Bootstrap: DI, Auth, Rate Limiter, Compression, Migrations, SPA Fallback
+│   ├── Aptabase.csproj               # Projeto .NET 10 (Pkcs pin 10.0.15)
+│   ├── Program.cs                    # Entry point, DI, migrations, rate limits, CORS
+│   ├── appsettings*.json             # Configurações por ambiente
+│   ├── package.json                  # Dependências interface (React, Vite, Tailwind...)
 │   ├── Data/
-│   │   ├── DbContext.cs                    # Wrapper NpgsqlDataSource + Dapper
-│   │   ├── NanoId.cs                       # Gerador de IDs curtos
-│   │   ├── PostgreSqlXmlRepository.cs      # Persistência de chaves DataProtection no Postgres
-│   │   ├── ClickHouseMigrationRunner.cs    # Executor idempotente de scripts SQL em etc/clickhouse/
-│   │   └── Migrations/                     # 18 migrations FluentMigrator (0001 até 0018)
-│   └── Features/
-│       ├── EnvSettings.cs                  # Carregamento e validação de variáveis de ambiente
-│       ├── VersionController.cs            # GET /api/version
-│       ├── Apps/                           # AppsController.cs, AppQueries.cs
-│       ├── Authentication/                 # AuthController, AuthService, AuthTokenManager, OAuth, IsAuthenticated
-│       ├── Billing/                        # BillingController, BillingQueries, LemonSqueezyWebhook, CronJobs
-│       ├── Blob/                           # DatabaseBlobService, UploadsController (/uploads/*)
-│       ├── Cache/                          # CacheService (cache persistido na tabela `cache` do Postgres)
-│       ├── ErrorReporting/                 # ErrorsController, ResolveErrorAppKeyAttribute, PiiSanitizer, Buffer
-│       ├── Export/                         # ExportController, S3ExportController, S3EventExporter, StreamingFileResult
-│       ├── FeatureFlags/                   # FeatureFlagsController, FeatureFlagStateController
-│       ├── GeoIP/                          # DatabaseGeoClient, CloudGeoClient, GeoIPExtensions
-│       ├── Ingestion/                      # EventsController, ResolveAppKeyAttribute, IngestionCache, RejectionStats, UserAgentParser, Buffer
-│       ├── Notification/                   # AlertsController, AlertBackgroundService, Email/SMTP/SES/MailCatcher
-│       ├── Privacy/                        # DailyUserHasher, PrivacyQueries, PurgeDailySaltsCronJob
-│       └── Stats/                          # StatsController, StatsQueries, HasReadAccessToAppFilter, ClickHouseQueryClient, ClickHouseSql
-└── tests/
-    ├── UnitTests/                          # Testes unitários xUnit + Moq (Aptabase.UnitTests.csproj)
-    └── IntegrationTests/                   # Testes de integração (AppAccessTests, IngestionTests, etc.)
-```
-
-### 2.3 Estrutura Completa de Pastas — Frontend (`src/webapp/`)
-```text
-src/
-├── package.json                            # Dependências e scripts (`build`, `dev`, `test`, `test:e2e`, `lint`, `format`)
-├── vite.config.ts                          # Vite 8 + SWC + manualChunks (`react`, `chartjs`) + proxy dev
-├── playwright.config.ts                    # Configuração E2E Playwright (`./e2e`, Chromium)
-├── e2e/health.spec.ts                      # Teste E2E base de saúde e navegação
-└── webapp/
-    ├── main.tsx / router.tsx               # Entrypoint React + React Router com lazy routes
-    ├── version.ts                          # `APP_VERSION = "v2.8.7"`, `COPYRIGHT_LABEL`
-    ├── analytics.ts                        # Auto-instrumentação interna do próprio painel
-    ├── atoms/                              # Estado Jotai: `date-atoms.ts`, `location-atoms.ts`, `widgets-atoms.ts`
-    ├── components/                         # UI reutilizável (Radix UI, Chart, LazyLoad, PwaPrompt, UpdateNotifier, etc.)
-    ├── fns/
-    │   ├── api.ts                          # Cliente fetch com sanitização de `undefined`/`null` em `URLSearchParams`
-    │   ├── format-date.ts                  # Formatação de datas PT-BR
-    │   └── format-number.ts                # Formatação numérica compacta/PT-BR
-    ├── hooks/                              # `use-delay.ts`, `use-localstorage.ts`
-    ├── layout/
-    │   ├── AuthenticationLayout.tsx        # Shell das telas de Login/Registro
-    │   └── ConsoleLayout.tsx               # Shell principal + sidebar + preload em idle (`DashboardPage` + `chart.js`)
-    ├── public/                             # `manifest.json`, `sw.js`, `version.json`, favicons, ícones PWA
-    └── features/
-        ├── analytics/
-        │   ├── useAnalyticsQueries.ts      # Hooks compartilhados TanStack Query (elimina queries duplicadas)
-        │   ├── DashboardPage.tsx           # Painel principal + detecção estrita de apps de streaming
-        │   ├── HomePage.tsx                # Visão geral de aplicativos e solicitações
-        │   ├── LiveViewPage.tsx / LiveSessionDetailsPage.tsx
-        │   ├── UserSessionsPage.tsx        # Sessões históricas + filtros
-        │   ├── FunnelsPage.tsx             # Construtor e gráficos de funis
-        │   ├── ErrorsPage.tsx              # Lista, filtros e modal de stacktrace de erros
-        │   └── dashboard/                  # Widgets: SportsWidget, VodMediaWidget, sports-classifier.ts, RealtimeGaugeCard, EventWidget, OSWidget, DeviceWidget, CountryWidget, VersionWidget, TopNDataContainer, TopEventProps, icons/os/*
-        ├── apps/                           # AppsProvider, AppSelector, SettingsPage, AlertSettings, InstructionsPage, customInstructions.ts
-        ├── auth/                           # AuthProvider, LoginPage, RegisterPage, ChangePasswordModal
-        ├── billing/                        # BillingPage, CurrentUsage, MonthlyUsageChart
-        ├── export/                         # ExportPage, RustFSExportSection, YearlyGrid
-        ├── geo/                            # Bandeiras e nomes de países traduzidos (PT-BR)
-        ├── navigation/                     # NavMenu (preserva filtros), MobileSidebar, UserMenu
-        └── support/ & theme/               # Suporte e Dark/Light mode
+│   │   ├── DbContext.cs              # Conexões Npgsql + ClickHouse
+│   │   ├── ClickHouseMigrationRunner.cs  # Aplica *.sql + TTL (filtra .xml)
+│   │   ├── NanoId.cs
+│   │   └── Migrations/               # FluentMigrator (0019_AddGlobalAlertSettings...)
+│   ├── Features/
+│   │   ├── Apps/                     # CRUD de apps, shares, requests
+│   │   ├── Authentication/           # Identity, OAuth, SuperTokens
+│   │   ├── Billing/                  # Stripe/checkout/portal
+│   │   ├── Blob/                     # Storage de ícones
+│   │   ├── Cache/                    # Cache + Single-Flight
+│   │   ├── EnvSettings.cs            # EVENTS_RETENTION_DAYS, STORE_BOT_EVENTS, etc.
+│   │   ├── ErrorReporting/           # Ingestão e listagem de erros
+│   │   ├── Export/                   # Export S3 / download
+│   │   ├── FeatureFlags/             # Feature flags por app
+│   │   ├── GeoIP/                    #localização por IP
+│   │   ├── Ingestion/                # Eventos (/api/v0/event, /events)
+│   │   │   ├── EventsController.cs   # Validação, GeoIP, bot, referrer, install_id
+│   │   │   ├── EventBody.cs          # DTO (SystemProps, Props)
+│   │   │   └── Buffer/               # TrackingEvent, EventRow, ClickHouseIngestionClient
+│   │   ├── Notification/             # AlertSender, AlertBackgroundService, controllers
+│   │   ├── Privacy/                  # PurgeDailySalts, LGPD
+│   │   ├── Stats/                    # StatsController, StatsQueries, QueryParams
+│   │   └── VersionController.cs
+│   └── webapp/
+│       ├── main.tsx / router.tsx
+│       ├── version.ts                # APP_VERSION = v2.9.1
+│       ├── atoms/                    # Jotai: date, widgets, location
+│       ├── components/               # 27 componentes visuais reutilizáveis
+│       ├── features/
+│       │   ├── analytics/            # Painel, erros, funis, visualização ao vivo, sessões
+│       │   │   ├── dashboard/        # 25 widgets (Device, Country, TrafficSources, Engagement...)
+│       │   │   ├── key_metrics/      # Metric, MainChartWidget, MetricsChart
+│       │   │   └── query.ts          # funções de API tipadas
+│       │   ├── apps/                 # AppSelector, app-categories, WebInstallGuide, AlertSettings
+│       │   ├── auth/ billing/ export/ geo/ navigation/ support/ theme/
+│       │   └── ...
+│       ├── fns/ hooks/ layout/ styles/
+│       │   ├── styles/colors.css     # Tokens originais
+│       │   └── styles/appwrite-theme.css  # Tokens Appwrite (v2.9.1)
+│       └── public/                   # version.json, manifest, sw.js
+├── tests/
+│   ├── IntegrationTests/             # HealthCheck, Ingestion, Errors, LiveView, Privacy
+│   └── UnitTests/                    # NanoId, StringExtensions, EventBody, PiiSanitizer, ErrorsController
+└── docs/
+    └── DOCUMENTACAO_COMPLETA.md      # Cópia da documentação (sincronizar)
 ```
 
 ---
 
-## 3. Catálogo Completo de Rotas da API (Backend)
+## 6. Servidor ASP.NET Core — Features
 
-### 3.1 Ingestão Pública para SDKs (`/api/v0/...`)
-| Método | Rota | Finalidade | Filtro / Segurança |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/v0/event` | Ingestão de evento único | `[ResolveAppKey]` (cache single-flight; rejeita antes do parse retornando `200`) + RateLimit `EventIngestion` |
-| `POST` | `/api/v0/events` | Ingestão em lote (até 25 eventos por request) | `[ResolveAppKey]` + RateLimit `EventIngestion` |
-| `OPTIONS` | `/api/v0/event` e `/api/v0/events` | Preflight CORS (`AllowAny`) | Pública |
-| `POST` | `/api/v0/error` | Ingestão de erro/exceção (OpenAPI em `docs/error-api-openapi.yaml`) | `[ResolveErrorAppKey]` (400/401 antes do parse) + `PiiSanitizer` + RateLimit `ErrorIngestion` |
-| `GET` | `/api/v0/feature-flags` | Lista todas as feature flags ativas do app | `[ResolveAppKey]` / `App-Key` |
-| `GET` | `/api/v0/feature-flags/{featureFlagKey}` | Consulta estado de uma flag específica | `[ResolveAppKey]` / `App-Key` |
+### 6.1 Program.cs (Entry Point)
 
-### 3.2 Autenticação, Conta e Saúde
-| Método | Rota | Finalidade | Autenticação |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/healthz` | Healthcheck da aplicação ASP.NET Core | Pública |
-| `GET` | `/api/version` | Versão em execução no backend | Pública |
-| `POST` | `/api/_auth/login` e `/api/_auth/signin` | Login com e-mail/senha (cookie HttpOnly criptografado via DataProtection) | Pública |
-| `POST` | `/api/_auth/register` | Cadastro de nova conta | Pública |
-| `GET` | `/api/_auth/github` e `/api/_auth/google` | Fluxo OAuth2 (se credenciais configuradas) | Pública |
-| `GET` | `/api/_auth/providers` | Lista provedores OAuth habilitados | Pública |
-| `GET` | `/api/_auth/continue` | Finalização de callback OAuth | Pública |
-| `GET` | `/api/_auth/me` | Dados do usuário autenticado | `[IsAuthenticated]` |
-| `POST` | `/api/_auth/password/change` | Alteração de senha do usuário logado | `[IsAuthenticated]` |
-| `POST` | `/api/_auth/account/delete` | Exclusão de conta | `[IsAuthenticated]` |
-| `POST` | `/api/_auth/signout` | Logout / remoção do cookie de sessão | `[IsAuthenticated]` |
+Responsabilidades:
+1. Registrar DI (DbContext, GeoIPClient, IEventBuffer, IIngestionClient, AlertSender, etc.)
+2. Configurar CORS (`AllowAny` para ingestão)
+3. Configurar Rate Limiting (`EventIngestion`)
+4. Executar migrations:
+   - PostgreSQL via FluentMigrator (`RunMigrations`)
+   - ClickHouse via `ClickHouseMigrationRunner.MigrateUp()` (apenas `*.sql`)
+   - `ApplyRetentionPolicy()` (TTL 90 dias)
+5. Iniciar background services:
+   - `EventBackgroundWritter` (Buffer → ClickHouse)
+   - `ErrorBackgroundWritter`
+   - `PurgeDailySaltsCronJob` (LGPD)
+   - `AlertBackgroundService` (global → app override)
+6. Servir a SPA (`wwwroot`) com fallback para `index.html`
 
-### 3.3 Aplicativos, Compartilhamento e Solicitações (`/api/_apps...`)
-| Método | Rota | Finalidade |
-| :--- | :--- | :--- |
-| `GET` / `POST` | `/api/_apps` | Lista apps próprios/compartilhados ou cria novo app (gera `App-Key` e `Salt`) |
-| `GET` / `PUT` / `DELETE` | `/api/_apps/{appId}` | Consulta, atualiza nome/ícone ou soft-delete (`deleted_at`) de um app |
-| `GET` | `/api/_apps/{appId}/shares` e `/shares/info` | Lista compartilhamentos e metadados de posse |
-| `PUT` / `DELETE` | `/api/_apps/{appId}/shares/{email}` | Concede ou revoga acesso de leitura por e-mail |
-| `GET` / `POST` / `DELETE` | `/api/_apps/{appId}/requests` | Lista, cria ou remove solicitações de acesso |
-| `GET` | `/api/_app-requests` | Lista solicitações pendentes para aprovação do dono |
-| `POST` | `/api/_apps/{appId}/requests/accept` e `/reject` | Aceita ou rejeita pedido de acesso |
+### 6.2 Features/Ingestion (Contrato Sagrado)
 
-### 3.4 Estatísticas e Analytics (`/api/_stats/*` — `[IsAuthenticated, HasReadAccessToApp]`)
-> **Nota de Performance (`v2.8.5+`)**: Os endpoints marcados com ⚡ possuem **cache em memória (`IMemoryCache`) de 20 segundos** no `StatsController.cs` usando chave composta por `endpoint + appId + intervalo + granularidade + todos os filtros`.
+**Arquivos**: `EventsController.cs`, `EventBody.cs`, `Buffer/TrackingEvent.cs`, `Buffer/EventRow.cs`, `Buffer/ClickHouseIngestionClient.cs`
 
-| Método | Rota | Query ClickHouse | Cache Backend |
-| :--- | :--- | :--- | :---: |
-| `GET` | `/api/_stats/top-countries` | `top_n__v2` (`country_code`, `UniqueSessions`) | ⚡ 20s |
-| `GET` | `/api/_stats/top-osversions` | `top_n__v2` (`os_version`, `UniqueSessions`) | ⚡ 20s |
-| `GET` | `/api/_stats/top-devices` | `top_n__v2` (`device_model`, `UniqueSessions`) | ⚡ 20s |
-| `GET` | `/api/_stats/top-devices-detailed` | `top_devices__v2` (Dispositivos / Sessões / Eventos por modelo) | ⚡ 20s |
-| `GET` | `/api/_stats/top-operatingsystems` | `top_n__v2` (`os_name`, `UniqueSessions`) | ⚡ 20s |
-| `GET` | `/api/_stats/top-regions` | `top_n__v2` (`region_name`, `UniqueSessions`) | ⚡ 20s |
-| `GET` | `/api/_stats/top-events` | `top_n__v2` (`event_name`, `TotalEvents`) | ⚡ 20s |
-| `GET` | `/api/_stats/top-appversions` | `top_n__v2` (`app_version`, `UniqueSessions`) | ⚡ 20s |
-| `GET` | `/api/_stats/top-appbuildnumbers` | `top_n__v2` (`app_build_number`, `UniqueSessions`) | ⚡ 20s |
-| `GET` | `/api/_stats/metrics` | `key_metrics__v2` (período atual + período anterior) | ⚡ 20s |
-| `GET` | `/api/_stats/periodic` | `key_metrics_periodic__v2` (série temporal do gráfico principal) | Direto |
-| `GET` | `/api/_stats/top-props` | `top_props__v2` (propriedades string/numéricas — base de VOD/Esportes) | ⚡ 20s |
-| `GET` | `/api/_stats/live-geo` | `live_geo__v1` + enriquecimento Lat/Lng GeoIP | Direto |
-| `GET` | `/api/_stats/live-sessions` | `live_sessions__v1` | Direto |
-| `GET` | `/api/_stats/live-session-details` | `live_session_details__v1` | Direto |
-| `GET` | `/api/_stats/historical-sessions` | `historical_sessions__v1` | Direto |
+**Fluxo de um evento** (`POST /api/v0/event`):
+1. `ResolveAppKey` → valida `App-Key` header
+2. `body.IsValid()` → valida sessionId, timestamp (não passado/futuro), props
+3. `IsBotOrCrawler(userAgent)` → se bot, retorna `200 {}` (descarta) — **padrão preservado**
+4. `EnrichOperatingSystemAndBrowser()` → infere OS/browser do User-Agent
+5. `ResolveClientIpAddress()` → IP real ( considerations: X-Forwarded-For, props "IP do Cliente")
+6. `GeoIP.GetClientLocation()` → país/região (com override por props "Cidade"/"Estado"/"País")
+7. **Referrer** lido do header `Referer` (Fase 3)
+8. `NewTrackingEvent()` → monta `TrackingEvent` (inclui `InstallId`, `Referrer` em stringProps)
+9. `_buffer.Add()` → fila em memória
+10. `EventBackgroundWritter` → `ClickHouseIngestionClient.BulkSendEventAsync()` (lotes de 1000)
 
-### 3.5 Erros, Alertas, Exportação, Feature Flags e Uploads
-- **Error Reporting (Dashboard)**:
-  - `GET /api/v0/apps/{appId}/errors`
-  - `GET /api/v0/apps/{appId}/errors/types`
-  - `GET /api/v0/apps/{appId}/errors/{errorId}`
-- **Alertas (Customização Ricard Tech — `AlertsController.cs` + `GlobalAlertsController.cs`)**:
-  - `GET / PUT /api/apps/{appId}/alerts` (configura WhatsGo URL/Instância/Token/Telefone e Telegram BotToken/ChatId + flags `NotifyCriticalErrors`, `NotifyDailySummary` e `UseGlobal`)
-  - `POST /api/apps/{appId}/alerts/test-whatsgo` e `/test-telegram`
-  - `GET / PUT /api/alerts/global` (configuração **única** que vale para todos os apps)
-  - `POST /api/alerts/global/test-whatsgo` e `/test-telegram`
-  - Resolução de precedência: `app_alert_settings.use_global = true` → herda a linha global; `false` → usa a configuração própria do app. O transporte comum fica em `AlertSender.cs`.
-  - **Permissão**: como a linha global guarda tokens compartilhados, apenas o **proprietário da instância** (primeiro usuário cadastrado) pode ler/alterar `/api/alerts/global`; os demais recebem `403`.
-- **Exportação & RustFS/S3 (`ExportController.cs` & `S3ExportController.cs`)**:
-  - `GET /api/_export/usage` e `GET /api/_export/download`
-  - `GET / PUT /api/apps/{appId}/export/s3`
-  - `POST /api/apps/{appId}/export/s3/test` e `POST /api/apps/{appId}/export/s3/sync`
-- **Feature Flags & Uploads & Billing**:
-  - `GET /api/_flags/{appId}`, `POST /api/_flags`, `PUT /api/_flags/{flagId}`, `DELETE /api/_flags/{flagId}`
-  - `GET /uploads/{**path}` (servindo blobs/ícones armazenados no Postgres)
-  - `GET /api/_billing`, `/api/_billing/historical`, `POST /api/_billing/checkout`, `/portal`, `POST /webhook/lemonsqueezy`
+**Campos do `TrackingEvent`** (todos com fallback, nenhum obrigatório novo):
+- `AppId`, `EventName`, `Timestamp`, `SessionId`, `OSName`, `OSVersion`, `DeviceModel`, `InstallId`, `Locale`, `AppVersion`, `EngineName`, `EngineVersion`, `AppBuildNumber`, `SdkVersion`, `CountryCode`, `RegionName`, `StringProps`, `NumericProps`, `IsDebug`
 
-### 3.6 Contratos de Payload (SDKs Clientes -> Backend)
-#### Evento Único / Lote (`POST /api/v0/event` e `POST /api/v0/events`)
-- **Header obrigatório**: `App-Key: A-SH-...` (ou `A-EU-...` / `A-US-...` / `A-DEV-...`)
-- **Corpo JSON (`/api/v0/event` ou array de até 25 objetos em `/api/v0/events`)**:
+> ⚠️ **NENHUM campo obrigatório foi adicionado ao contrato de ingestão.** SDKs antigos continuam funcionando. `install_id` e `Referrer` são opcionais e têm fallback.
+
+### 6.3 Features/Stats
+
+**Arquivo**: `StatsController.cs` + `StatsQueries.cs`
+
+Endpoints de estatística (todos com cache de 20s via `GetOrCreateCachedAsync`):
+- `metrics` / `periodic` — KPIs e série temporal
+- `top-*` — rankings (country, region, OS, version, device, event, appversion, appbuildnumber)
+- `top-devices-detailed` — **3 colunas**: Devices (install_id → MAC → device_id → user_id), Sessions, Events
+- `top-props` — propriedades string/numéricas agregadas
+- `traffic-sources` — **novo (v2.9.1)**: fontes de tráfego via Referrer
+- `engajamento` — **novo (v2.9.1)**: taxa de rejeição e visualizações por visita
+- `live-*` — sessões ao vivo (última hora)
+- `historical-sessions` — histórico de sessões
+
+### 6.4 Features/Notification (Alertas)
+
+**Arquivos**: `AlertSender.cs`, `AlertBackgroundService.cs`, `AlertsController.cs`, `GlobalAlertsController.cs`
+
+Ver seção 13 para detalhes.
+
+### 6.5 Features/ErrorReporting
+
+- Ingestão em `/api/v0/error`
+- Campos: `severity` (fatal, erro, alerta), `kind` (tratado, nao_tratado), `errorType`, `errorMessage`, `stackTrace`, `metadata`
+- Sanitização de PII (`PiiSanitizer.cs`)
+- Quota por app
+- API `/api/v0/apps/{appId}/errors` com filtro `severity=fatal` (usado pelo Card de Erros Críticos)
+
+---
+
+## 7. API Endpoints Completos
+
+### 7.1 Ingestão (pública, App-Key)
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| POST | `/api/v0/event` | Evento único |
+| POST | `/api/v0/events` | Lote (até 25 eventos) |
+| POST | `/api/v0/error` | Reporte de erro |
+| GET | `/api/v0/feature-flags` | Feature flags do app |
+| GET | `/api/v0/feature-flags/{key}` | Flag específica |
+| OPTIONS | `/api/v0/event`, `/events` | CORS preflight |
+
+### 7.2 Stats (autenticado)
+
+| Endpoint | Descrição |
+|---|---|
+| `/api/_stats/metrics` | KPIs (current + previous) |
+| `/api/_stats/periodic` | Série temporal |
+| `/api/_stats/top-countries` | Países |
+| `/api/_stats/top-regions` | Regiões |
+| `/api/_stats/top-operatingsystems` | Sistemas operacionais |
+| `/api/_stats/top-osversions` | Versões de OS |
+| `/api/_stats/top-devices` | Dispositivos (legado) |
+| `/api/_stats/top-devices-detailed` | **Dispositivos/Sessões/Eventos** |
+| `/api/_stats/top-events` | Eventos |
+| `/api/_stats/top-appversions` | Versões do app |
+| `/api/_stats/top-appbuildnumbers` | Build numbers |
+| `/api/_stats/top-props` | Propriedades |
+| `/api/_stats/traffic-sources` | **Fontes de tráfego (v2.9.1)** |
+| `/api/_stats/engajamento` | **engajamento (v2.9.1)** |
+| `/api/_stats/live-geo` | Geo ao vivo |
+| `/api/_stats/live-sessions` | Sessões ao vivo |
+| `/api/_stats/live-session-details` | Detalhes da sessão |
+| `/api/_stats/historical-sessions` | Sessões históricas |
+
+### 7.3 Apps / Auth / Alertas / Billing / Export
+
+| Endpoint | Descrição |
+|---|---|
+| `/api/_apps` (GET/POST) | Listar/criar apps |
+| `/api/_apps/{appId}` (GET/PUT/DELETE) | App específico |
+| `/api/_apps/{appId}/shares` | Compartilhamento |
+| `/api/_apps/{appId}/requests` | Solicitações de acesso |
+| `/api/_app-requests` | Solicitações (global) |
+| `/api/_auth/*` | login, register, github, google, me, signout, password, providers |
+| `/api/alerts/global` (GET/PUT) | **Alertas globais (owner da instância)** |
+| `/api/alerts/global/test-whatsgo`, `test-telegram` | Testes globais |
+| `/api/apps/{appId}/alerts` (GET/PUT) | Alertas por app (override) |
+| `/api/apps/{appId}/alerts/test-*` | Testes por app |
+| `/api/_billing`, `/checkout`, `/portal`, `/historical` | Stripe |
+| `/api/_export/download`, `/usage` | Exportação |
+| `/api/apps/{appId}/export/s3*` | Export S3 |
+| `/api/_flags*` | Feature flags |
+
+---
+
+## 8. Pipeline de Ingestão (Contrato Sagrado)
+
+### 8.1 Formato do dados enviados (`POST /api/v0/event`)
+
 ```json
 {
-  "timestamp": "2026-12-04T01:00:00Z",
-  "sessionId": "uuid-ou-identificador-sessao",
+  "timestamp": "2026-12-05T01:00:00Z",
+  "sessionId": "sessao-ou-uuid",
   "eventName": "Reproduzir Canal",
   "systemProps": {
     "isDebug": false,
-    "locale": "pt-BR",
-    "appVersion": "6.0.0",
-    "appBuildNumber": "600",
-    "sdkVersion": "aptabase-kotlin@0.0.8",
-    "osName": "Android",
-    "osVersion": "14",
-    "deviceModel": "TCL Smart TV"
+    "osName": "Android TV",
+    "osVersion": "12",
+    "deviceModel": "Multilaser Android TV",
+    "appVersion": "7.0.5",
+    "appBuildNumber": "70005",
+    "sdkVersion": "aptabase-kotlin@0.1.4",
+    "locale": "pt-BR"
   },
   "props": {
-    "install_id": "identificador-estavel-da-instalacao",
+    "install_id": "hash-estavel-do-aparelho",
+    "Código do Dispositivo": "AA:BB:CC:DD",
     "Canal": "Premiere Clubes",
-    "IP do Cliente": "177.x.x.x",
-    "Cidade": "São Paulo",
-    "Estado": "SP",
-    "País": "BR"
+    "IP do Cliente": "177.x.x.x"
   }
 }
 ```
-- **Identidade do dispositivo (`install_id`)**: contrato recomendado para todos os SDKs. O servidor resolve a identidade em cascata `install_id` → `InstallId`/`installId` → `Código do Dispositivo` → `device_id` → `DeviceId`, grava o valor resolvido na coluna física `events.install_id` e usa essa coluna nas consultas (o fallback por `JSONExtractString` só é avaliado quando a coluna está vazia). Assim:
-  - `install_id` deve ser estável entre aberturas do app (Android: Android ID com hash; Linux: `/etc/machine-id` com hash; backend: identificador da instalação/tenant).
-  - `session_id` continua sendo por sessão e **não** serve para contar dispositivos.
-  - Clientes antigos que não enviam `install_id` continuam funcionando pelo fallback (sem necessidade de migração imediata).
-- **Respostas**:
-  - `200 OK` (`{}`): evento aceito e enfileirado no `InMemoryEventBuffer`.
-  - `200 OK` (JSON explicativo): chave ausente, desconhecida ou conta bloqueada — rejeitado antes do parse e contabilizado em `RejectionStats` (evita retry infinito em SDKs clientes).
-  - `400 BadRequest`: mais de 25 eventos no lote ou payload inválido.
 
-#### Reporte de Erro (`POST /api/v0/error`)
-- **Header obrigatório**: `App-Key`
-- **Campos principais**: `timestamp`, `sessionId`, `errorMessage`, `errorType`, `severity` (`fatal`, `erro`, `alerta`), `kind` (`tratado`, `nao_tratado`), `stackTrace`, `metadata` (JSON), `systemProps`.
-- **Respostas**: `200`/`202` quando aceito; `400`/`401` quando chave ausente/inválida/bloqueada (`ResolveErrorAppKeyAttribute`).
+> **Nota**: `props` é `JsonDocument` e é dividido em `string_props` e `numeric_props` no ClickHouse. Chaves especiais (`IP do Cliente`, `Cidade`, `Estado`, `País`, `Provedor`, `install_id`, `Referrer`) têm tratamento no servidor.
 
-#### Configuração de Alertas (`PUT /api/apps/{appId}/alerts`)
-```json
-{
-  "appId": "app_id",
-  "whatsGoUrl": "https://whatsgo.ricardtech.top",
-  "whatsGoInstance": "instancia",
-  "whatsGoToken": "token",
-  "whatsGoPhone": "5511999999999",
-  "whatsGoEnabled": true,
-  "telegramBotToken": "123456:ABC...",
-  "telegramChatId": "-100123456789",
-  "telegramEnabled": true,
-  "notifyCriticalErrors": true,
-  "notifyDailySummary": true
-}
+### 8.2 Resolução da Identidade do Dispositivo
+
+Cascata usada em `top_devices__v2.liquid` (e no `ExtractInstallId` do servidor):
+
+```
+install_id (coluna física, materializada na ingestão)
+  → JSON string_props['install_id']
+  → JSON string_props['Código do Dispositivo']
+  → JSON string_props['device_id']
+  → JSON string_props['DeviceId']
+  → user_id (hash diário IP|UA — último recurso)
 ```
 
----
+> ⚠️ **`session_id` NÃO conta dispositivos.** Ele é gerado no cliente e muda por abertura/timeout. `user_id` é hash diário (aparelho-dia). O `install_id` é a identidade estável.
 
-## 4. Banco de Dados e Persistência (PostgreSQL + ClickHouse)
+### 8.3 Clientes que enviam (todos fora do repo, não modificados pelo redesign)
 
-### 4.1 PostgreSQL — Migrations (`src/Data/Migrations/0001..0018`)
-Executadas automaticamente no startup via **FluentMigrator** (`RunMigrations()` em `Program.cs`):
+| Cliente | Arquivo | Linguagem | `install_id` |
+|---|---|---|---|
+| Play Max v7 | `APK/PlayMax_v7/.../AptabaseClient.java` | Java | ✅ (deviceId/MAC) |
+| Max Vision | `APK/Max_Vision/.../TelemetryManager.kt` | Kotlin | ✅ (Android ID hash) |
+| PlayMax Native | `APK/PlayMax_Native/.../AptabaseTelemetry.kt` | Kotlin | ✅ (DeviceHelper.getDeviceId) |
+| PlayMax Linux | `APK/PlayMax_Linux/src/telemetry.js` | Node.js | ✅ (/etc/machine-id hash) |
+| Pay_Hub servidor | `Projetos/Pay_Hub/servidor/src/services/telemetry/aptabase.ts` | TypeScript | ✅ (machine-id hash) |
+| Sites web | `@aptabase/web` | JS | via trecho de script |
 
-| Tabela | Origem (Migrations) | Finalidade |
-| :--- | :--- | :--- |
-| `apps` | `0001`, `0003`, `0007`, `0013` | Cadastro de aplicativos (`id`, `name`, `app_key`, `user_id`, `icon_path`, `has_events`, `error_quota_exhausted`, `deleted_at`) |
-| `users` | `0001`, `0008`, `0009`, `0014` | Usuários do painel (`id`, `email`, `name`, `password_hash`, `lock_reason`, `trial_ends_at`, `created_at`) |
-| `user_providers` | `0002` | Vínculos OAuth (GitHub / Google) por usuário |
-| `blobs` | `0003` | Armazenamento binário de ícones de aplicativos no Postgres |
-| `app_salts` | `0004` | Salts diários por app (`app_id`, `date`, `salt`) usados pelo `DailyUserHasher` (expurgados periodicamente pelo `PurgeDailySaltsCronJob`) |
-| `app_shares` | `0005` | Compartilhamento de leitura entre usuários e aplicativos |
-| `subscriptions` | `0006` | Assinaturas/planos LemonSqueezy (quando `IsBillingEnabled`) |
-| `cache` | `0010` | Cache persistido em tabela (`CacheService`) |
-| `feature_flags` | `0011` | Feature flags por aplicativo |
-| `app_requests` | `0012` | Solicitações de acesso a aplicativos compartilhados |
-| `data_protection_keys` | `0015` | Chaves XML do ASP.NET Core DataProtection (mantém sessões/cookies válidos entre reinícios de container) |
-| `app_export_settings` | `0016`, `0018` | Configurações S3 / RustFS por app (`s3_endpoint`, `s3_bucket`, `s3_region`, `s3_access_key`, `s3_secret_key`, `enabled`, `last_exported_at`) |
-| `app_alert_settings` | `0017`, `0019` | Configurações WhatsGo e Telegram por app (`whatsgo_*`, `telegram_*`, `notify_critical_errors`, `notify_daily_summary`, `use_global`) |
-| `platform_alert_settings` | `0019` | Configuração **global** de alertas (linha singleton `id = 1`) herdada por todos os apps |
-
-### 4.2 ClickHouse — Schemas (`etc/clickhouse/0001..0006`) e Queries (`etc/clickhouse/queries/`)
-Executadas automaticamente no boot via `ClickHouseMigrationRunner.cs`:
-- **`0001` & `0004` (`events`)**: Tabela analítica principal (`app_id`, `timestamp`, `session_id`, `event_name`, `os_name`, `os_version`, `device_model`, `locale`, `app_version`, `app_build_number`, `sdk_version`, `country_code`, `region_name`, `string_props`, `numeric_props`, `is_debug`).
-- **`0008` (`install_id`)**: adiciona `events.install_id String DEFAULT ''`. A identidade é resolvida na borda (`EventsController.ExtractInstallId`) e gravada na coluna física, evitando `JSONExtractString(install_id)` sobre todas as linhas em consultas de alto volume. O default `''` mantém compatibilidade com linhas históricas e o runner reaplica a migration de forma idempotente em cada boot.
-- **`0002` (`monthly_usage_v1_mv`)**: Materialized View de contagem mensal de eventos por app.
-- **`0003` + `0007` (`sessions_live_v1`)**: Estrutura de sessões ao vivo na última hora. O `0007` recria a view **depois** do `0004` para expor `device_model` sem quebrar bancos que já rodaram o `0003` original.
-- **`0005` & `0006` (`error_events`)**: Armazenamento de erros com `severity`, `kind`, `error_type`, `error_message`, `stack_trace` e metadados.
-
-### 4.3 Inventário Completo de Templates Liquid (ClickHouse — `etc/clickhouse/queries/`)
-Todas as consultas analíticas são carregadas e cacheadas em memória (`ConcurrentDictionary<string, Template>`) pelo `ClickHouseQueryClient.cs` usando **Scriban**, com escape automático de strings via `ClickHouseSql.Escape`:
-
-| Arquivo `.liquid` | Endpoint / Serviço Consumidor | Função |
-| :--- | :--- | :--- |
-| `key_metrics__v2.liquid` | `GET /api/_stats/metrics` | Usuários únicos diários, sessões, eventos e duração média (atual e período anterior) |
-| `key_metrics_periodic__v2.liquid` | `GET /api/_stats/periodic` | Série temporal agrupada por `Hour`, `Day` ou `Month` para o gráfico principal |
-| `top_n__v2.liquid` | `GET /api/_stats/top-*` | Ranking por coluna dinâmica (`country_code`, `os_name`, `os_version`, `device_model`, `region_name`, `event_name`, `app_version`, `app_build_number`), com `UniqueSessions`, `UniqueUsers` ou `TotalEvents` |
-| `top_devices__v2.liquid` | `GET /api/_stats/top-devices-detailed` | Por modelo normalizado: **Dispositivos** (`install_id` → `Código do Dispositivo` → `device_id` → `user_id`), **Sessões** (`session_id`) e **Eventos** (`count()`), em colunas separadas |
-| `top_props__v2.liquid` | `GET /api/_stats/top-props` | Extrai `string_props` e `numeric_props` via `JSONExtractKeysAndValues` + `LEFT ARRAY JOIN`, agregando `count`, `median`, `min`, `max` e `sum` por chave/valor, com filtro normalizado de `device_model` e `LIMIT 5000` |
-| `live_geo__v1.liquid` | `GET /api/_stats/live-geo` | Usuários ativos na última hora agrupados por `country_code` e `region_name` |
-| `live_sessions__v1.liquid` | `GET /api/_stats/live-sessions` | Sessões ativas na última hora com `DeviceModel`, `OsName`, `OsVersion` |
-| `live_session_details__v1.liquid` | `GET /api/_stats/live-session-details` | Linha do tempo detalhada de eventos de uma sessão |
-| `historical_sessions__v1.liquid` | `GET /api/_stats/historical-sessions` | Listagem paginada de sessões históricas com filtros |
-| `get_errors__v1.liquid` / `get_error_by_id__v1.liquid` | `ErrorsController` | Listagem, busca e detalhe de erro/stacktrace |
-| `get_error_count__v1.liquid` / `get_error_types__v1.liquid` | `ErrorsController` | Contagem total de erros e tipos distintos para filtro |
-| `billing_historical_usage__v1.liquid` / `billing_usage_per_app__v1.liquid` / `get_billing_usage__v1.liquid` / `monthly_usage__v1.liquid` | `BillingController` / `ExportController` | Consumo mensal e histórico de eventos por app/usuário |
-| `*_v1.liquid` (legado) | Compatibilidade | Versões anteriores preservadas para referência |
+> **Todos continuam funcionando sem alteração** — o redesign foi 100% interface e o Fase 3 adicionou apenas campos opcionais.
 
 ---
 
-## 5. Customizações Exclusivas da Ricard Tech (Detalhes Críticos)
+## 9. ClickHouse — Schema, Migrations e Queries
 
-Estas implementações diferenciam este fork do `aptabase/aptabase` oficial e **devem ser preservadas** em qualquer atualização ou refatoração futura:
+### 9.1 Tabelas
 
-### 5.1 Enriquecimento de Telemetria no Backend (`EventsController.cs`)
-1. **Filtro Anti-Bot (`BotRegex` / `IsBotOrCrawler`)**: Descarta automaticamente requisições de crawlers, scanners e headless browsers (`googlebot`, `bingbot`, `ahrefsbot`, `semrushbot`, `nuclei`, `sqlmap`, `playwright`, `puppeteer`, `selenium`, etc.) retornando `200` sem poluir métricas.
-2. **Detecção Avançada de Distros Linux & Navegadores (`EnrichOperatingSystemAndBrowser`)**:
-   - Inspeciona propriedades enviadas pelo cliente (`Distribuição`, `Distro`, `Sistema / Distribuição`, `Sistema Operacional`, `SO`) e normaliza nomes oficiais: **BigLinux**, Ubuntu, Manjaro, Arch Linux, Debian, Fedora, Linux Mint, Pop!_OS, Zorin OS, Kali Linux, openSUSE, CentOS, Red Hat, EndeavourOS, Garuda Linux, Artix Linux, Deepin, elementary OS, etc.
-   - Faz fallback inteligente pelo `User-Agent` via `UserAgentParser` quando o SO vier genérico (`Linux`, `Web`, `Outro`).
-3. **IP Real, Provedor (ISP + ASN) e Localização Customizada**:
-   - Aceita propriedades explícitas `IP do Cliente` / `IP` (ignorando `127.*` e `::1`) e `Cidade` / `Estado` / `País`.
-   - Injeta automaticamente `stringProps["IP do Cliente"]` e `stringProps["Provedor"] = $"{ispName} ({asn})"` usando os bancos offline `GeoLite2-ASN.mmdb` e `GeoLite2-City.mmdb`.
+| Tabela | Migration | Colunas principais |
+|---|---|---|
+| `events` | `0001` + `0004` + `0008` | app_id, timestamp, event_name, user_id, session_id, os_name, os_version, device_model, install_id, locale, app_version, app_build_number, engine_name, engine_version, sdk_version, country_code, region_name, city, string_props, numeric_props, ttl, is_debug |
+| `error_events` | `0005` + `0006` | app_id, timestamp, error_type, error_message, stack_trace, severity, kind, ... |
+| `monthly_usage_v1_mv` | `0002` | Materialized View de contagem mensal |
+| `sessions_live_v1` | `0003` + `0007` | View de sessões ao vivo (última hora, com device_model) |
 
-### 5.2 Hardening Sincronizado do Upstream Oficial (`aptabase/aptabase`)
-1. **`IngestionCache` (Single-Flight Lock)**: Evita que múltiplas requisições simultâneas com cache frio abram dezenas de conexões paralelas no PostgreSQL; todas aguardam uma única consulta compartilhada.
-2. **`DailyUserHasher` (`SemaphoreSlim` + Upsert Atômico)**: Evita esgotamento de conexões do Postgres (`erro 53300`) na virada de dia UTC ou restart de container usando `ON CONFLICT DO UPDATE RETURNING` e *fail-fast* de 5s em falhas.
-3. **`ResolveAppKeyAttribute` & `ResolveErrorAppKeyAttribute`**: Valida `App-Key` em memória **antes** do model binding/parse do JSON. Em `/api/v0/event` e `/api/v0/events`, chaves desconhecidas ou bloqueadas respondem `200 OK` explicativo para interromper loops infinitos de retry em SDKs (como Unity).
-4. **`RejectionStats` & `RejectionStatsReporter`**: Agrupa rejeições (`unknown_key`, `missing_key`, `locked`, `rate_limit`) em memória com limite de 500 fontes/minuto e truncamento de IP/UA em 100/80 caracteres, evitando bloqueio de threads de console log.
+### 9.2 Migrations (runner idempotente)
 
-### 5.3 Painel Inteligente de Streaming, VOD e Esportes (Frontend)
-1. **Detecção Estrita de Apps de Streaming (`DashboardPage.tsx`)**:
-   - Ativa `VodMediaWidget` (**Top Filmes, Séries & TV**) e `SportsWidget` (**Top Campeonatos & Jogos ao Vivo**) **somente** quando:
-     - O nome do aplicativo identifica um player de streaming (`play max`, `playmax`, `iptv`, `player`), **OU**
-     - Há propriedades estritas de mídia/esporte (`filme`, `série`, `título do filme`, `título da série`, `campeonato`, `partida`, `confronto`, `superliga`, `vôlei`, `canal transmissão`, `📺 canal`, etc.), **OU**
-     - Há eventos estritos de reprodução (`reprodução tv`, `reprodução filme`, `reprodução episódio`, `reproduzir canal`, `assistir jogo`, `stream_start`, `play_media`, `vod_play`, `player_play`).
-   - **Nota Histórica**: A persistência antiga via `localStorage` (`aptabase_stream_app_*`) foi **removida** porque causava contaminação cruzada entre apps na troca de rota; há um `useEffect` que limpa chaves residuais antigas no navegador.
-2. **Classificador de Esportes & Consolidação VOD (`sports-classifier.ts`, `SportsWidget.tsx`, `VodMediaWidget.tsx`)**:
-   - `VodMediaWidget` consolida episódios (removendo prefixos/sufixos `S01E06`, `T1E01`, `EP01`, anos duplicados) sob o nome principal da série e exclui títulos de jogos (`!isMatchTitle`) e canais esportivos (`!isSportsChannel`) da aba **Top Canais**.
-   - `SportsWidget` classifica automaticamente partidas (`HH:MM - Time A x Time B`), campeonatos (`Brasileirão`, `Libertadores`, `Copa do Brasil`, `Champions League`, `NBA`, `UFC`, `F1`), vôlei (`Superliga`, `VNL`, times) e canais esportivos (`Premiere`, `SporTV`, `ESPN`, `CazéTV`, `Combate`, `TNT Sports`) a partir da propriedade genérica `"Canal"`.
+`ClickHouseMigrationRunner.MigrateUp()`:
+- Lê **apenas `*.sql`** (`Directory.GetFiles(pathToMigrations, "*.sql")`) — corrigido na v2.9.0 para não executar o `disable_system_logs.xml` como SQL
+- Executa em ordem alfabética (`0001` → `0008`)
+- Idempotente (`ADD COLUMN IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS`)
+- Depois aplica `ApplyRetentionPolicy()` (TTL)
 
-### 5.4 Performance de Carregamento e Cache (`v2.8.5` + `v2.8.6`)
-- **`useAnalyticsQueries.ts`**: Hooks `useTopEventPropsQuery` e `useTopEventsQuery` com `queryKey` unificada e `staleTime: 30_000`. Evita que `DashboardPage`, `SportsWidget`, `VodMediaWidget` e `EventWidget` disparem chamadas duplicadas ao ClickHouse.
-- **`RealtimeGaugeCard.tsx`**: Compartilha as mesmas `queryKey` (`["live-geo", ...]` e `["live-sessions", ...]`) de `LiveViewPage` e `RecentSessionsList`.
-- **`ConsoleLayout.tsx`**: Preload em *idle* (`requestIdleCallback`) de `DashboardPage` e `chart.js` logo após autenticação.
-- **`api.ts`**: Filtra `undefined` e `null` antes de construir `URLSearchParams` (corrigindo o bug da `v2.8.5` que serializava `eventName=undefined`).
-- **`StatsController.cs`**: Cache `IMemoryCache` de 20 segundos nos endpoints pesados `/_stats/top-props`, `/_stats/top-*` (`TopN`) e `/_stats/metrics`.
+### 9.3 TTL / Retenção
 
-### 5.5 Workers em Background e Rate Limiters (`src/Program.cs`)
-- **Hosted Services ativos em produção**:
-  - `EventBackgroundWritter`: drena em lote o `InMemoryEventBuffer`, aplica o hash anônimo diário (`DailyUserHasher`) e grava no ClickHouse.
-  - `ErrorBackgroundWritter`: drena o `InMemoryErrorBuffer`, sanitiza PII (`PiiSanitizer`) e grava em `error_events`.
-  - `AlertBackgroundService`: monitora erros críticos e envia notificações via **WhatsGo** e **Telegram**, além do resumo diário configurado em `app_alert_settings`.
-  - `PurgeDailySaltsCronJob`: limpa salts antigos da tabela `app_salts` garantindo privacidade LGPD/GDPR.
-  - `RejectionStatsReporter`: consolida e loga a cada 60s os totais de requisições rejeitadas (`rate_limit`, `unknown_key`, `missing_key`, `locked`).
-  - `ResetErrorCountCronJob`: ativo somente quando `ERROR_QUOTA_ENABLED=true`.
-- **Políticas de Rate Limiting (ASP.NET Core `AddRateLimiter`)**:
-  - `EventIngestion`: **20 req/s** por IP (`ResolveClientIpAddress()`).
-  - `FeatureFlags`: **10 req/s** por IP.
-  - `Stats`: **1.000 req/hora** por IP.
-  - `SignUp`: **4 req/hora** por IP.
-  - Rejeições `429` acionam `IRejectionStats.Record("rate_limit", ...)` sem gerar log por requisição.
-
-### 5.6 Mapa de Rotas do Frontend (`src/webapp/router.tsx`) e Estado Global (Jotai)
-- **Rotas Públicas (`/auth`)**: `/auth` (`LoginPage`), `/auth/register` (`RegisterPage`).
-- **Rotas Autenticadas (`ConsoleLayout`)**:
-  - `/` (`HomePage` — lista de aplicativos e solicitações de compartilhamento)
-  - `/:id` (`DashboardPage` — painel principal com cards adaptativos e gráficos)
-  - `/:id/live` (`LiveViewPage` — mapa mundial e sessões da última hora) e `/:id/live/:sessionId` (`LiveSessionDetailsPage`)
-  - `/:id/sessions` (`UserSessionsPage` — histórico de sessões com filtros)
-  - `/:id/funnels` (`FunnelsPage` — funis de conversão)
-  - `/:id/errors` (`ErrorsPage` — erros e stacktraces)
-  - `/:id/instructions` (`InstructionsPage` — guias de integração por SDK)
-  - `/:id/export` (`ExportPage` — download CSV/JSON e configuração RustFS/S3)
-  - `/:id/settings` (`SettingsPage` — configurações gerais, alertas WhatsGo/Telegram, compartilhamento, transferência e exclusão)
-  - `/billing` (`BillingPage` — uso mensal e plano)
-- **Átomos Jotai (`src/webapp/atoms/`)**:
-  - `date-atoms.ts`: persiste `period` (padrão `24h`), `startDateLabel`, `endDateLabel` na URL + `localStorage` e calcula `startDateIso`, `endDateIso` e `granularity` (`hour`, `day`, `month`).
-  - `location-atoms.ts`: sincroniza `searchParams` entre React Router e Jotai.
-  - `widgets-atoms.ts`: persiste configuração de widgets customizados (`custom-events-chart`) por aplicativo.
-
----
-
-## 6. Variáveis de Ambiente e Infraestrutura
-
-Definidas em `src/Features/EnvSettings.cs` e injetadas via `docker-compose.yml` + `.env` (nunca commitar `.env` com segredos reais):
-
-| Variável | Obrigatória | Descrição |
-| :--- | :---: | :--- |
-| `BASE_URL` | ✅ | URL pública do painel (ex.: `https://telemetry.ricardtech.top`) |
-| `DATABASE_URL` | ✅ | Connection string .NET para PostgreSQL (`Server=...;Port=5432;User Id=...;Password=...;Database=...`) |
-| `CLICKHOUSE_URL` | ✅* | Connection string .NET para ClickHouse (`Host=...;Port=8123;Username=...;Password=...`) |
-| `AUTH_SECRET` | ✅ | Chave aleatória usada na assinatura de tokens de sessão |
-| `REGION` | ❌ | Região (`SH` por padrão para Self-Hosted; `EU`/`US` habilita billing cloud) |
-| `ERROR_QUOTA_ENABLED` | ❌ | Ativa cota de erros por app (`false` por padrão) |
-| `EVENTS_RETENTION_DAYS` | ❌ | Retenção de eventos brutos e erros no ClickHouse, em dias (`90` por padrão). Aplicada na TTL das linhas (`EventRow`/`ErrorRow`) e no `ALTER TABLE ... MODIFY TTL` de `events`/`error_events` no boot |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_ADDRESS` | ❌ | Configuração de envio de e-mails transacionais |
-| `OAUTH_GITHUB_CLIENT_ID` / `SECRET` | ❌ | Login social GitHub (callback: `{BASE_URL}/api/_auth/github/callback`) |
-| `OAUTH_GOOGLE_CLIENT_ID` / `SECRET` | ❌ | Login social Google |
-| `TINYBIRD_BASE_URL` / `TINYBIRD_TOKEN` | ❌* | Alternativa ao ClickHouse local (*se `CLICKHOUSE_URL` estiver vazio) |
-
----
-
-## 7. Regras Críticas de Engenharia e Armadilhas Conhecidas (Leia Antes de Alterar!)
-
-1. **NUNCA passe `undefined` ou `null` direto para `new URLSearchParams()`**:
-   - No JavaScript, `new URLSearchParams({ eventName: undefined })` vira literalmente `eventName=undefined`, fazendo o ClickHouse filtrar `AND event_name = 'undefined'` e zerar todos os cards de propriedades! Utilize sempre `api.get()` de `src/webapp/fns/api.ts`, que já sanitiza parâmetros nulos/indefinidos.
-2. **NUNCA persista estado de "app de streaming" em `localStorage` sem isolar por montagem**:
-   - `useLocalStorage` inicializa `useState` uma única vez na montagem do componente; ao trocar de aplicativo na mesma rota `/:id`, o estado anterior vazava para outros apps. A detecção deve ser derivada exclusivamente via `useMemo` da telemetria atual + `app.name`.
-3. **Cache `IMemoryCache` no `StatsController.cs`**:
-   - Sempre materialize coleções com `.ToList()` dentro da factory do `GetOrCreateCachedAsync`. Nunca armazene `IEnumerable` diferido/lazy em cache.
-4. **Filtro `HasReadAccessToAppFilter.cs`**:
-   - Suporta `IAppScopedRequest`, parâmetro `appId` e rotas `/api/apps/{appId}/...` (usado por `AlertsController` e `S3ExportController`). Não remova o fallback de `RouteData.Values["appId"]` ao sincronizar com o upstream.
-5. **Testes Unitários Frontend (`vitest`) e `vite-plugin-mkcert`**:
-   - Em ambientes headless/sandbox sem `sudo` ou sem permissão em `~/.vite-plugin-mkcert`, o `vitest` pode travar tentando instalar certificado local ao carregar `vite.config.ts`. Para validar TypeScript e bundle em qualquer ambiente, execute `bun run build` (`tsc && vite build`).
-6. **Build .NET local sem SDK instalado no host**:
-   - Caso a máquina local não tenha o binário `dotnet` no PATH, valide o backend usando o container oficial do SDK:
-     ```bash
-     docker run --rm -v /home/alaxricard/Documentos/Projetos/Aptabase:/work -w /work/src mcr.microsoft.com/dotnet/sdk:10.0 dotnet build Aptabase.csproj
-     ```
-7. **Sem `.10` ou `.11` no Versionamento**:
-   - Ao chegar no patch `.9` (ex.: `v2.8.9`), a próxima versão deve obrigatoriamente incrementar o *minor* e zerar o *patch* (`v2.9.0`).
-8. **`device_model` é texto livre enviado pelo SDK**:
-   - Nunca agrupe/filtre `device_model` cru: normalize com `lowerUTF8(trimBoth(replaceRegexpAll(...)))` (como em `top_n__v2`, `top_devices__v2`, `key_metrics*` e `top_props__v2`), senão o mesmo aparelho aparece como várias linhas.
-   - **Dispositivos ≠ Sessões**: `session_id` é gerado no cliente e muda a cada abertura/timeout, portanto `uniqExact(session_id)` mede aberturas, não aparelhos. Use `top_devices__v2` (install_id → MAC → device_id → user_id) e exiba as três colunas separadas.
-   - **`install_id` materializado**: a identidade é resolvida uma única vez na ingestão (`EventsController.ExtractInstallId`) e persistida em `events.install_id`. As queries usam `if(notEmpty(install_id), install_id, coalesce(...))`, de modo que eventos novos leem uma coluna String indexável em vez de fazer `JSONExtractString` sobre o JSON inteiro. O fallback JSON permanece apenas para linhas históricas. Requer a migration `0008`, aplicada automaticamente no boot.
-9. **Gerenciamento Obrigatório no Vikunja + Triplo-Push**:
-   - Toda tarefa técnica no projeto **Aptabase (Telemetry)** (ID `35`, identificador `APTABASE`) deve ser registrada no Vikunja com prioridade, prazo com hora ISO 8601, etiquetas adequadas e responsável **Antigravity Bot** (`user_id: 3`, username `bot-antigravity`).
-
----
-
-## 8. Guia Prático de Desenvolvimento, Build, Release e Deploy
-
-### 8.1 Onde ficam as versões no código
-Ao elevar a versão (ex.: `v2.8.6` -> `v2.8.7`), atualizar **todos** estes arquivos:
-1. `src/webapp/version.ts` (`APP_VERSION`)
-2. `src/webapp/public/version.json` (`{"version":"vX.Y.Z"}`)
-3. `README.md` (tag da imagem Docker no exemplo Compose)
-4. `docker-compose.yml` (tag da imagem `alaxricard/aptabase:X.Y.Z`)
-5. `CHANGELOG.md` (data brasileira `DD/MM/AAAA`, Keep a Changelog + `### 📊 Métricas de Código`)
-6. `DOCUMENTACAO_COMPLETA.md` e `docs/DOCUMENTACAO_COMPLETA.md`
-
-### 8.2 Comandos de Validação
-```bash
-# Frontend (Lint + Typecheck + Bundle)
-cd /home/alaxricard/Documentos/Projetos/Aptabase/src
-bun run lint
-bun run build
-
-# Backend (.NET 10 via Docker SDK)
-docker run --rm -v /home/alaxricard/Documentos/Projetos/Aptabase:/work -w /work/src mcr.microsoft.com/dotnet/sdk:10.0 dotnet build Aptabase.csproj
+```sql
+ALTER TABLE events MODIFY TTL toDateTime(ttl) + INTERVAL 90 DAY DELETE;
+ALTER TABLE error_events MODIFY TTL toDateTime(ttl) + INTERVAL 90 DAY DELETE;
 ```
 
-### 8.3 Release Multiplataforma (GitHub + GitLab + Forgejo)
-```bash
-cd /home/alaxricard/Documentos/Projetos/Aptabase && /home/alaxricard/Documentos/.agents/scripts/ricard-release.sh
+Configurável por `EVENTS_RETENTION_DAYS` (default 90). A coluna `ttl` é preenchida na linha (`EventRow.TTL`, `ErrorRow.TTL`).
+
+### 9.4 Queries Liquid (23 arquivos)
+
+| Query | Uso |
+|---|---|
+| `key_metrics__v2` | KPIs (corrigido off-by-one: `+1` dia) |
+| `key_metrics_periodic__v2` | Série temporal |
+| `top_n__v2` | Rankings dinâmicos (normalização de device_model, LIMIT 100) |
+| `top_devices__v2` | 3 colunas de dispositivos (install_id → cascata) |
+| `top_props__v2` | Agregação combinada string/numeric (LIMIT 5000) |
+| `traffic_sources__v1` | **Novo**: fontes de tráfego (Referrer) |
+| `engagement__v1` | **Novo**: taxa de rejeição, visualizações por visita |
+| `live_sessions__v1`, `live_session_details__v1`, `live_geo__v1` | Ao vivo |
+| `get_errors__v1`, `get_error_count__v1`, `get_error_by_id__v1`, `get_error_types__v1` | Erros |
+| `historical_sessions__v1` | Sessões históricas |
+| `billing_*`, `monthly_usage__v1` | Billing |
+
+> ⚠️ `ClickHouseQueryClient.FormatArg` já aplica `ClickHouseSql.Escape` — **não escapar duas vezes**.
+
+### 9.5 Configuração de Memória (economia de 3.5GB)
+
+`etc/clickhouse/disable_system_logs.xml` (montado pelo docker-compose em `/etc/clickhouse-server/config.d/`):
+- Remove logs de sistema (trace, metric, query, part, session, opentelemetry, etc.)
+- `mark_cache_size = 64MB`, `uncompressed_cache_size = 32MB`
+- `max_concurrent_queries = 32`
+- **Importante**: arquivo é XML de configuração, **não é migration SQL**. Nunca deve ser executado como query.
+
+---
+
+## 10. interface React — Estrutura e Componentes
+
+### 10.1 Rotas principais
+
+| Rota | Página |
+|---|---|
+| `/` | Home (lista de apps / onboarding) |
+| `/auth` | Login/registro |
+| `/{appId}/` | **painel** |
+| `/{appId}/live` | Visualização ao vivo |
+| `/{appId}/sessions` | Usuários e sessões |
+| `/{appId}/funnels` | Funis de conversão |
+| `/{appId}/errors` | Erros e falhas |
+| `/{appId}/export` | Exportar |
+| `/{appId}/instructions` | Guia de instalação |
+| `/{appId}/settings` | Configurações (alertas, geral, danger zone) |
+| `/{appId}/live/{sessionId}` | Detalhes da sessão |
+
+### 10.2 Componentes visuais (`src/webapp/components/`)
+
+Accordion, Alert, Badge, Button, Chart, Command, Dialog, EmptyState, ErrorState, GrowthIndicator, Label, LazyLoad, LoadingState, Markdown, Page, PingSignal, Popover, PwaPrompt, RegionFlag, Select, Switch, Tabs, TextInput, ToggleGroup, Tooltip, UpdateNotifier.
+
+### 10.3 Widgets do painel (`src/webapp/features/analytics/dashboard/`)
+
+| Widget | Função |
+|---|---|
+| `DeviceWidget` | Tabela Dispositivos/Sessões/Eventos |
+| `CountryWidget`, `OSWidget`, `VersionWidget` | Rankings geográficos/OS/versão |
+| `EventWidget` | Top eventos |
+| `TopEventProps` | Top propriedades |
+| `SportsWidget`, `VodMediaWidget` | transmissão (Play Max) — canais, filmes, jogos |
+| `RealtimeGaugeCard` | Ao vivo |
+| `CriticalErrorsCard` | **Erros fatais em destaque** |
+| `TrafficSourcesWidget` | **Fontes de tráfego (v2.9.1)** |
+| `EngagementWidget` | **taxa de rejeição + visualizações por visita (v2.9.1)** |
+| `MainChartWidget`, `EventsChartWidget` | Gráficos |
+| `WidgetContainer` | Container arrastável (dnd-kit) dos cards |
+
+### 10.4 Hooks e estado
+
+- `useAnalyticsQueries.ts` — hooks compartilhados (`useTopEventPropsQuery`, `useTopEventsQuery`) com `queryKey` unificada e `staleTime` 30s
+- `date-atoms.ts` — filtros de data (startDateIso, endDateIso, granularity)
+- `widgets-atoms.ts` — configuração dos widgets por app (minimizar/remover/ordenação)
+- `CurrentFilters.tsx` — chips dos filtros ativos (inclui `deviceModel`)
+
+---
+
+## 11. Design System (Estilo Appwrite)
+
+### 11.1 Tokens (`src/webapp/styles/appwrite-theme.css`)
+
+| Variável | Light | Dark | Uso |
+|---|---|---|---|
+| `--background` | `240 20% 99%` | `222 37% 4%` (#06080d) | Fundo geral |
+| `--card` | `0 0% 100%` | `222 30% 8%` (#12161f) | Superfície de cards |
+| `--primary` / `--ring` | `336 100% 59%` | `336 100% 64%` | **Pink #f02e65** |
+| `--radius` | `0.75rem` | `0.75rem` | Cantos arredondados |
+| `--accent` | `336 100% 96%` | `336 60% 16%` | Realce de itens ativos |
+
+### 11.2 Convenções aplicadas
+
+- Sidebar: itens com `rounded-lg`, `py-2.5 px-3`, `gap-3`, realce rosa no ativo (`bg-accent text-accent-foreground`)
+- Categorias: labels `uppercase tracking-wider text-[10px]`
+- KPI cards: `rounded-xl border bg-card px-5 py-4`, número `text-3xl`, barra rosa no topo quando ativo
+- Títulos: `PageHeading` `text-[28px] font-semibold`
+- Grid do painel: cards `rounded-xl shadow-sm hover:shadow-md`
+
+> ⚠️ **As variáveis CSS mantêm os mesmos nomes de `colors.css`.** Isso garante que nenhum componente quebre. O `appwrite-theme.css` é importado **depois** do `colors.css` em `index.css` (sobrescreve os valores).
+
+---
+
+## 12. Autenticação, Billing e Multi-tenancy
+
+### 12.1 Autenticação
+
+- ASP.NET Core Identity + cookies
+- OAuth: Google e GitHub (`/api/_auth/google`, `/github`)
+- SuperTokens (Material required)
+- Password change, register, signin, signout, account delete (LGPD)
+
+### 12.2 Multi-tenancy
+
+- Cada **app** é um tenant lógico (`app_id` nas tabelas do ClickHouse)
+- Compartilhamento via `app_shares` (email + ownership flag)
+- `app_requests` para solicitações de acesso
+- `HasReadAccessToAppFilter` valida acesso em rotas `/api/apps/{appId}/...`
+- `IAppScopedRequest` para endpoints com `appId`
+
+### 12.3 Billing
+
+- Stripe checkout/portal (`/api/_billing/*`)
+- `monthly_usage_v1_mv` (ClickHouse) para contagem de eventos por app
+- Plano free/pago por número de eventos
+
+---
+
+## 13. Alertas Globais e por App (WhatsGo/Telegram)
+
+### 13.1 Modelo de dados (Postgres)
+
+| Tabela | Colunas principais |
+|---|---|
+| `platform_alert_settings` | `id=1` (singleton), whatsgo_url/instance/token/phone/enabled, telegram_bot_token/chat_id/enabled, notify_critical_errors, notify_daily_summary |
+| `app_alert_settings` | `app_id`, mesmas colunas + **`use_global` (default false)** |
+
+### 13.2 Regra de resolução
+
+```
+AlertBackgroundService:
+  LEFT JOIN apps a + app_alert_settings s
+  → se s.use_global = true → usa platform_alert_settings (id=1)
+  → se s.use_global = false → usa config própria do app
 ```
 
-### 8.4 Build e Publicação no Docker Hub + Atualização no SRV01BR
+> ⚠️ **Apps existentes permanecem `use_global = false`** na migration `0019_AddGlobalAlertSettings` — evita desligar alertas ao atualizar.
+
+### 13.3 Segurança (corrigida neste fork)
+
+- `GET/PUT /api/alerts/global` → somente **owner da instância**
+- `GET/PUT /api/apps/{appId}/alerts` → somente **owner do app** (403 para shared-read)
+- `AlertSender.cs` centraliza o transporte (sem duplicação)
+
+### 13.4 UI
+
+- Aba **"Alertas Globais"** em Settings (visível sem entrar em nenhum app)
+- Switch **"Usar configuração global"** em AlertSettings
+- Botões de teste WhatsGo/Telegram (global e por app)
+
+---
+
+## 14. Retenção de Dados (90 dias) e LGPD
+
+### 14.1 Retenção
+
+- `EnvSettings.EventsRetentionDays` (default **90**, configurável via `EVENTS_RETENTION_DAYS`)
+- Aplicada em:
+  - `EventRow.TTL` / `ErrorRow.TTL` (linha gravada com `now() + INTERVAL N DAY`)
+  - `ClickHouseMigrationRunner.ApplyRetentionPolicy()` (`ALTER TABLE ... MODIFY TTL` no boot)
+
+### 14.2 LGPD / Privacidade
+
+- **Sem cookies**: identidade via hash de IP+UA+salt diário (`DailyUserHasher`)
+- `PurgeDailySaltsCronJob` remove salts antigos
+- `PiiSanitizer` remove PII de stacks de erro
+- `/api/_auth/account/delete` para exclusão de conta
+- `data_protection_keys` (PostgreSQL) para criptografia
+
+---
+
+## 15. Configuração e Variáveis de Ambiente
+
+| Variável | Default | Uso |
+|---|---|---|
+| `APTABASE_DB_HOST`, `APTABASE_DB_NAME`, `APTABASE_DB_USER`, `APTABASE_DB_PASSWORD` | — | PostgreSQL |
+| `CLICKHOUSE_HOST`, `CLICKHOUSE_DB`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | — | ClickHouse |
+| `EVENTS_RETENTION_DAYS` | `90` | Retenção de eventos/erros |
+| `STORE_BOT_EVENTS` | `false` | Se true, registra bots com flag (padrão descarta) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | — | Billing |
+| `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` | — | OAuth |
+| `SUPERTOKENS_*` | — | Auth |
+| `S3_*` | — | Export |
+| `TZ` | `America/Sao_Paulo` | Fuso no container |
+
+> ⚠️ **Nunca versionar `.env` ou credenciais.** O `docker-compose.yml` do projeto usa `${VAR}` com `.env` separado (regra do AGENTS.md).
+
+---
+
+## 16. Deploy no Dokploy / srv01br
+
+### 16.1 Localização no servidor
+
+```
+/etc/dokploy/compose/analytics-aptabase-kvcjxo/code/
+├── docker-compose.yml       # image: alaxricard/aptabase:2.9.1
+└── .env                     # variáveis de ambiente (fora do Git)
+```
+
+Container: `analytics-aptabase-kvcjxo-aptabase-1` (porta 8080 → Traefik → Cloudflare → `telemetry.ricardtech.top`)
+
+### 16.2 Build e Push (QUANDO APROVADO)
+
 ```bash
 cd /home/alaxricard/Documentos/Projetos/Aptabase
-docker build -t alaxricard/aptabase:2.8.7 -t alaxricard/aptabase:latest .
-docker push alaxricard/aptabase:2.8.7 && docker push alaxricard/aptabase:latest
+# USAR --target final (CRÍTICO)
+docker build --target final -t alaxricard/aptabase:2.9.1 -t alaxricard/aptabase:latest .
+docker push alaxricard/aptabase:2.9.1
+docker push alaxricard/aptabase:latest
 ```
-No servidor **SRV01BR**:
+
+### 16.3 Deploy (no srv01br)
+
 ```bash
-docker pull alaxricard/aptabase:2.8.7 && docker compose up -d
+ssh root@srv01br
+cd /etc/dokploy/compose/analytics-aptabase-kvcjxo/code
+docker compose pull
+docker compose up -d --force-recreate
+docker ps --filter name=analytics-aptabase-kvcjxo-aptabase-1   # conferir "Up"
+docker logs --tail 30 analytics-aptabase-kvcjxo-aptabase-1     # conferir "Application started"
+curl -s -o /dev/null -w '%{http_code}' https://telemetry.ricardtech.top/  # deve ser 200
+```
+
+### 16.4 Triplo-Push Git (quando fizer release)
+
+```bash
+bash /home/alaxricard/Documentos/.agents/scripts/ricard-release.sh --auto
+```
+
+> ⚠️ **Neste momento o usuário pediu para NÃO fazer commit nem push.** Alterações estão no working tree local.
+
+---
+
+## 17. Testes e Validação
+
+### 17.1 Comandos de validação (sem dotnet/npm no PATH do host)
+
+```bash
+# Servidor
+docker run --rm -v /home/alaxricard/Documentos/Projetos/Aptabase:/work -w /work/src \
+  mcr.microsoft.com/dotnet/sdk:10.0 sh -c "dotnet restore -a amd64 >/dev/null && dotnet build --no-restore"
+
+# Interface
+cd src && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/vite build
+
+# Imagem completa
+docker build --target final -t alaxricard/aptabase:test .
+```
+
+### 17.2 Testes automatizados
+
+| Projeto | Cobertura |
+|---|---|
+| `tests/UnitTests` | NanoId, StringExtensions, EventBody, LocaleFormatter, PiiSanitizer, ErrorsControllerQuota, HttpExtensions |
+| `tests/IntegrationTests` | HealthCheck, Ingestion, Errors, LiveView, AppAccess, PrivacyQueries |
+
+> ⚠️ **Pendência conhecida**: `ErrorsControllerQuotaTests.cs` precisa de ajuste na assinatura do construtor (adicionar `Mock.Of<GeoIPClient>()`) para a suíte UnitTests compilar 100%.
+
+### 17.3 Validação das queries (ClickHouse descartável)
+
+```bash
+docker run -d --name aptabase-ch-test \
+  -e CLICKHOUSE_DB=default -e CLICKHOUSE_USER=default -e CLICKHOUSE_PASSWORD=test \
+  clickhouse/clickhouse-server:23.8.16.16-alpine
+# aplicar 0001, 0004, 0008 e executar queries com params substituídos
 ```
 
 ---
 
-## 9. Estado Atual do Projeto (04/12/2026)
+## 18. Histórico de Versões
 
-- **Alterações não lançadas (working tree)**:
-  - Card **Dispositivos** passou a exibir três colunas distintas (Dispositivos / Sessões / Eventos) via `top_devices__v2.liquid` + `/_stats/top-devices-detailed`; o filtro por `deviceModel` voltou a funcionar em todo o dashboard e ganhou chip em `CurrentFilters`.
-  - Modelos são agrupados de forma normalizada (`Moore Threads - MTT S80` ≡ `Moore Threads MTT S80`) e a métrica fabricada **“Novos Usuários”** foi removida da UI.
-  - **Alertas globais** (`platform_alert_settings` + `/api/alerts/global`) com override por app via `use_global`; transporte unificado em `AlertSender`.
-  - **Retenção** padrão de 90 dias, configurável por `EVENTS_RETENTION_DAYS`, cobrindo `events` e `error_events`.
-  - Validado com `tsc` + `vite build` (frontend) e `docker build --target server` (backend).
-- **Versão em Produção (`v2.8.7`)**:
-  - Sincronizado com `aptabase/aptabase` (`upstream/main`), incluindo proteções contra esgotamento de conexões PostgreSQL (`IngestionCache` Single-Flight e `DailyUserHasher` com `SemaphoreSlim`), rejeição pré-parse com HTTP 200 para interromper loops de SDKs e `RejectionStats` limitado.
-  - Otimizações de abertura e leveza aplicadas (`v2.8.5`): unificação de `queryKey` no TanStack Query (`useAnalyticsQueries.ts`), preload em idle (`ConsoleLayout.tsx`) e cache `IMemoryCache` de 20s no `StatsController.cs`.
-  - Correção de serialização de `undefined`/`null` em `api.ts` (`v2.8.6`), restaurando os cards **Top Filmes, Séries & TV** e **Top Campeonatos & Jogos ao Vivo** para apps de streaming (`Play Max`), mantendo apps não-streaming (`CDN Proxy`, `Omni Gestor`, `Pay Hub`, `Loja de Aplicativos`) limpos.
-  - **Identidade de dispositivos (`v2.8.7`)**: `install_id` resolvido na ingestão e persistido em `events.install_id` (migration `0008`), com clientes PlayMax v7/Native, Max Vision, PlayMax Linux e Pay_Hub enviando identidade estável; o painel separa **Dispositivos**, **Sessões** e **Eventos**.
-  - Tooling moderno configurado: **Biome**, **Vitest**, **Playwright** e **Lucide React**.
-- **Pendências Conhecidas (Backlog Futuro, Não Bloqueantes)**:
-  - Ajustar a assinatura do construtor em `tests/UnitTests/Features/ErrorReporting/ErrorsControllerQuotaTests.cs` (adicionar `Mock.Of<GeoIPClient>()` ou parâmetro faltante após adição de `GeoIPClient` no `ErrorsController`) para que toda a suíte `Aptabase.UnitTests.csproj` compile e execute 100%.
-  - Migrar gradualmente ícones de `@tabler/icons-react` para `lucide-react` caso deseje unificar e reduzir ainda mais o tamanho do bundle JS, e avaliar manter apenas `.woff2` para a fonte `CalSans`.
-  - Expandir a suíte de testes E2E em `src/e2e/` com fluxos autenticados no Playwright.
+| Versão | Data | Resumo |
+|---|---|---|
+| `v2.8.6` | 28/11/2026 | Correção de serialização `undefined`/`null` em `api.ts` |
+| `v2.8.7` | 04/12/2026 | install_id, off-by-one, retenção 90d, alertas globais, remoção "Novos Usuários" |
+| `v2.8.8` | (intermediária) | Ajustes internos |
+| `v2.8.9` | 05/12/2026 | Filtro `*.sql` no migration runner (correção do XML) |
+| `v2.9.0` | 05/12/2026 | Build `--target final` (correção do restart loop / 502) |
+| **`v2.9.1`** | **05/12/2026** | **Redesign estilo Appwrite (3 fases) + novas métricas** |
+
+### 18.1 Regra de versão (AGENTS.md)
+
+> Ao chegar no patch `.9` (ex: `v2.8.9`), a próxima versão **incrementa o minor e zera o patch** (`v2.9.0`). Nunca usar `.10`, `.11`.
+
+---
+
+## 19. Estado Atual e Próximos Passos
+
+### 19.1 Estado atual (05/12/2026)
+
+- ✅ **v2.9.1 em working tree local** — **não commitada, não publicada**
+- ✅ Redesign Appwrite (3 fases) concluído e validado
+- ✅ Imagem `2.9.0` em produção no Dokploy (estável, HTTP 200)
+- ✅ Vikunja #346 (APTABASE-7) concluída (100%, OpenCode Bot)
+- ✅ Permissões do `bot-OpenCode` (id 4) em todos os projetos do Vikunja
+
+### 19.2 Próximos passos (quando o usuário aprovar)
+
+1. **Commit** via `ricard-release.sh` (triplo-push GitHub/GitLab/Forgejo)
+2. **Build + push** `alaxricard/aptabase:2.9.1` (com `--target final`)
+3. **Deploy** no Dokploy (`docker compose up -d --force-recreate`)
+4. **Validação** (HTTP 200 + logs "Application started")
+
+### 19.3 Backlog Futuro (não bloqueante)
+
+- Corrigir assinatura de `ErrorsControllerQuotaTests.cs` (GeoIPClient mock)
+- Migrar ícones de `@tabler/icons-react` para `lucide-react` (reduzir bundle)
+- Considerar `STORE_BOT_EVENTS=true` + card "Humans vs bots" (exige registrar bots, com custo de disco)
+- Portar design do Appwrite para o `Painel_Unificado` APK (PWA encapsulado)
+
+---
+
+## 20. Guia para IAs — Como Continuar sem Contexto
+
+### 20.1 Regras obrigatórias (AGENTS.md)
+
+1. **Banner obrigatório** na primeira linha de toda resposta (Staff & Principal Engineer)
+2. **Ler `.specsfy/Spec.md`** antes de trabalhar com specs/tarefas
+3. **Vikunja**: toda tarefa técnica deve ser registrada; responsável padrão no OpenCode = `bot-OpenCode` (id 4)
+4. **Triplo-push** obrigatório em commits (GitHub/GitLab/Forgejo)
+5. **Nunca versionar `.env`/credenciais**; validar `.gitignore`
+6. **Verificação pós-edição** obrigatória (tsc/build/dotnet build)
+
+### 20.2 O que NÃO fazer (armadilhas já descobertas)
+
+| ❌ Não fazer | ✅ Fazer |
+|---|---|
+| `docker build --target server` | `docker build --target final` |
+| Executar `.xml` como migration SQL | Filtrar apenas `*.sql` no runner |
+| Escapar SQL duas vezes (`FormatArg` já escapa) | Passar valor cru ao `NamedQueryAsync` |
+| Agrupar/filtrar `device_model` cru | Normalizar (`lowerUTF8(trimBoth(replaceRegexpAll(...)))`) |
+| Contar dispositivos por `session_id` | Usar `install_id` → cascata |
+| Criar tarefa Vikunja com AlaxRicard no OpenCode | Usar `bot-OpenCode` (id 4) |
+| Mudar dados enviados de ingestão | Campos novos sempre opcionais com fallback |
+| Migrar para Appwrite/Utopia-php | Manter Aptabase + design Appwrite |
+| Separar "Mobile" de "Android TV" | Agrupar como "Aplicativos Android" |
+
+### 20.3 Comandos úteis (copiar/colar)
+
+```bash
+# Validar interface
+cd /home/alaxricard/Documentos/Projetos/Aptabase/src
+./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/vite build
+
+# Validar servidor
+docker run --rm -v /home/alaxricard/Documentos/Projetos/Aptabase:/work -w /work/src \
+  mcr.microsoft.com/dotnet/sdk:10.0 sh -c "dotnet restore -a amd64 >/dev/null && dotnet build --no-restore"
+
+# Build imagem (target CORRETO)
+cd /home/alaxricard/Documentos/Projetos/Aptabase
+docker build --target final -t alaxricard/aptabase:2.9.1 .
+
+# SSH no servidor (USER root, chave id_ed25519)
+ssh -i /home/alaxricard/.ssh/id_ed25519 root@srv01br
+```
+
+### 20.4 Fontes de verdade (ordem de precedência)
+
+1. **Esta documentação** (`DOCUMENTACAO_COMPLETA.md`)
+2. `CHANGELOG.md` (histórico de decisões)
+3. `AGENTS.md` / `CLAUDE.md` (regras para IAs)
+4. `src/Features/Ingestion/EventsController.cs` (contrato de ingestão)
+5. `etc/clickhouse/queries/*.liquid` (lógica de métricas)
+6. `src/webapp/features/apps/app-categories.ts` (classificação de properties)
+
+> ⚠️ **Nenhum chat tem acesso a conversas anteriores.** Esta documentação é a fonte normativa. Se uma IA precisar de uma decisão passada, procure aqui ou no CHANGELOG antes de perguntar ao usuário.
+
+---
+
+## 21. Troubleshooting (Problemas Já Resolvidos)
+
+### 21.1 502 Bad Gateway / container reiniciando (RESOLVIDO v2.9.0)
+
+**Sintoma**: `docker ps` mostrava `Restarting (0)`, logs vazios, Cloudflare 502.
+
+**Causa**: Imagem buildada com `--target server` → sem ENTRYPOINT → `CMD ["/bin/bash"]` → saía imediatamente.
+
+**Correção**: `docker build --target final` (ENTRYPOINT `dotnet Aptabase.dll`).
+
+### 21.2 ClickHouse Syntax error `<clickhouse>` (RESOLVIDO v2.8.9)
+
+**Sintoma**: `Code: 62. Syntax error: failed at position 1 ('<')`.
+
+**Causa**: `Directory.GetFiles()` lia `disable_system_logs.xml` e tentava executar como SQL.
+
+**Correção**: Filtrar `*.sql` no `ClickHouseMigrationRunner.cs`. O XML continua aplicado pelo Docker Compose em `config.d/`.
+
+### 21.3 "Novos Usuários" fabricado (RESOLVIDO v2.8.7)
+
+**Sintoma**: Card mostrava `Math.round(users * 0.4)`.
+
+**Correção**: Removido do card e do gráfico.
+
+### 21.4 Card "Dispositivos" enganoso (RESOLVIDO v2.8.7)
+
+**Sintoma**: Mostrava `uniqExact(session_id)` sob rótulo "Dispositivos".
+
+**Correção**: `top_devices__v2.liquid` com 3 colunas (Devices/Sessões/Eventos) e cascata de identidade.
+
+### 21.5 Off-by-one em Usuários Diários (RESOLVIDO v2.8.7)
+
+**Sintoma**: Intervalo de N dias dividia por N-1.
+
+**Correção**: `date_diff('day', min(min), max(max)) + 1`.
+
+---
+
+## Apêndice — Métricas Reais de Código
+
+Medidas em 05/12/2026 (excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot/assets` gerados e `*.d.ts`):
+
+| Extensão | Arquivos | Linhas |
+|---|---:|---:|
+| `.cs` (servidor) | 155 | 13.333 |
+| `.tsx` (componentes React) | 177 | 13.197 |
+| `.ts` (TypeScript) | 34 | 2.283 |
+| `.css` | 4 | 275 |
+| **Total (código-fonte)** | **370** | **29.088** |
+| `.liquid` (queries) | 23 | 592 |
+| `.sql` (migrations) | 8 | 122 |
+| `.md` (documentação) | 63 | 9.117 |
+| `.json` (config/manifests) | 24 | 24.832 |
+| `.js` | 3 | 184 |
+
+> **Nota**: A contagem `.md` inclui `node_modules` de一些 dependências; o número relevante de documentação do projeto é o conteúdo deste arquivo + `CHANGELOG.md` + `README.md` + `docs/DOCUMENTACAO_COMPLETA.md`.
+
+---
+
+**Fim da documentação oficial.**
+
+> 📌 **Para IAs**: Se você chegou até aqui, agora tem o contexto completo. Não perca tempo refazendo descobertas já documentadas nas seções 20.2 (armadilhas) e 21 (troubleshooting). Retome o trabalho a partir da [Seção 19.2](#192-próximos-passos-quando-o-usuário-aprovar).

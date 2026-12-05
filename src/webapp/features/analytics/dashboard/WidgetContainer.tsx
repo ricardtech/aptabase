@@ -36,7 +36,7 @@ export const WidgetContainer = ({
     <div
       ref={setNodeRef}
       style={style}
-      className={`relative rounded-lg border border-border ${className} ${widgetConfig.isMinimized ? "py-2" : ""}`}
+      className={`relative rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md ${className} ${widgetConfig.isMinimized ? "py-2" : ""}`}
     >
       {widgetConfig.isMinimized && (
         <span className="absolute -top-3 left-3 bg-background font-medium px-1">{widgetName}</span>
@@ -63,7 +63,7 @@ export const WidgetContainer = ({
           </Button>
         )}
       </div>
-      <div className={`p-4 ${widgetConfig.isMinimized && widgetConfig.isDefined ? "hidden" : ""}`}>{children}</div>
+      <div className={`p-5 ${widgetConfig.isMinimized && widgetConfig.isDefined ? "hidden" : ""}`}>{children}</div>
     </div>
   );
 };

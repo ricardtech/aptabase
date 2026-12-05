@@ -57,6 +57,21 @@ public record DeviceStatsItem
     public ulong Events { get; set; }
 }
 
+public record TrafficSourceItem
+{
+    public string Name { get; set; } = "";
+    public ulong Value { get; set; }
+}
+
+public record EngagementStats
+{
+    public ulong Sessions { get; set; } = 0;
+    public ulong Events { get; set; } = 0;
+    public ulong BouncedSessions { get; set; } = 0;
+    public double ViewsPerVisit { get; set; } = 0;
+    public double BounceRate { get; set; } = 0;
+}
+
 public record EventPropKeys
 {
     public string[] StringKeys { get; set; } = Array.Empty<string>();
@@ -275,6 +290,62 @@ public class StatsController : Controller
         });
 
         return Ok(rows);
+    }
+
+    /// <summary>
+    /// Fase 3: fontes de tráfego derivadas do Referrer persistido em string_props.
+    /// Retrocompatível: eventos sem Referrer são contabilizados como "Direto".
+    /// </summary>
+    [HttpGet("/api/_stats/traffic-sources")]
+    public async Task<IActionResult> TrafficSources([FromQuery] QueryParams body, CancellationToken cancellationToken)
+    {
+        var query = body.Parse();
+        var cacheKey = BuildStatsCacheKey("traffic-sources", query, "All");
+
+        var rows = await GetOrCreateCachedAsync(cacheKey, async () =>
+        {
+            var result = await _queryClient.NamedQueryAsync<TrafficSourceItem>("traffic_sources__v1", new {
+                date_from = query.DateFrom?.ToString("yyyy-MM-dd HH:mm:ss"),
+                date_to = query.DateTo?.ToString("yyyy-MM-dd HH:mm:ss"),
+                app_id = query.AppId,
+                event_name = query.EventName,
+                os_name = query.OsName,
+                country_code = query.CountryCode,
+                device_model = query.DeviceModel,
+                app_version = query.AppVersion,
+            }, cancellationToken);
+            return result.ToList();
+        });
+
+        return Ok(rows);
+    }
+
+    /// <summary>
+    /// Fase 3: engagement (bounce rate e views por visita) a partir de dados já existentes.
+    /// Nenhum campo novo é necessário no ClickHouse.
+    /// </summary>
+    [HttpGet("/api/_stats/engagement")]
+    public async Task<IActionResult> Engagement([FromQuery] QueryParams body, CancellationToken cancellationToken)
+    {
+        var query = body.Parse();
+        var cacheKey = BuildStatsCacheKey("engagement", query, "All");
+
+        var row = await GetOrCreateCachedAsync(cacheKey, async () =>
+        {
+            var result = await _queryClient.NamedQueryAsync<EngagementStats>("engagement__v1", new {
+                date_from = query.DateFrom?.ToString("yyyy-MM-dd HH:mm:ss"),
+                date_to = query.DateTo?.ToString("yyyy-MM-dd HH:mm:ss"),
+                app_id = query.AppId,
+                event_name = query.EventName,
+                os_name = query.OsName,
+                country_code = query.CountryCode,
+                device_model = query.DeviceModel,
+                app_version = query.AppVersion,
+            }, cancellationToken);
+            return result.FirstOrDefault() ?? new EngagementStats();
+        });
+
+        return Ok(row);
     }
 
     [HttpGet("/api/_stats/top-operatingsystems")]

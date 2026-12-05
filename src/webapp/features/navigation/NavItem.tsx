@@ -15,12 +15,13 @@ type Props = {
 
 export function NavItem(props: Props) {
   const location = useLocation();
-  const baseClassName = "group flex items-center rounded-md py-2 px-2 text-sm";
+  // Appwrite-style: cantos arredondados, alto mais generoso e realce rosa no ativo
+  const baseClassName = "group flex items-center gap-3 rounded-lg py-2.5 px-3 text-[13px] font-medium transition-colors";
 
   const content = (
     <>
-      <props.icon strokeWidth={1.75} className="mr-2 h-5 w-5 flex-shrink-0" />
-      {props.label}
+      <props.icon strokeWidth={1.9} className="h-[18px] w-[18px] flex-shrink-0" />
+      <span className="truncate">{props.label}</span>
       {props.disabled && props.disabledReason && (
         <TooltipProvider>
           <Tooltip delayDuration={0}>
@@ -36,7 +37,12 @@ export function NavItem(props: Props) {
     </>
   );
 
-  const className = twMerge(props.href === location.pathname ? "bg-accent" : "w-full hover:bg-accent", baseClassName);
+  // Item ativo: fundo rosa suave + texto rosa (padrão Appwrite)
+  const className = twMerge(
+    "w-full hover:bg-accent hover:text-accent-foreground",
+    props.href === location.pathname && "bg-accent text-accent-foreground font-semibold",
+    baseClassName,
+  );
 
   const onButtonClick = () => {
     props.onNavigation?.();

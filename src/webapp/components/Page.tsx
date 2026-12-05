@@ -41,13 +41,16 @@ export function PageHeading(props: PageHeadingProps) {
   return (
     <div>
       <h1
-        className={twJoin("text-2xl font-medium flex items-center gap-2", !!props.onClick && "cursor-pointer")}
+        className={twJoin(
+          "text-[28px] leading-tight font-semibold tracking-tight flex items-center gap-3",
+          !!props.onClick && "cursor-pointer",
+        )}
         onClick={props.onClick}
       >
         {props.title}
         {props.aside}
       </h1>
-      {props.subtitle && <p className="text-muted-foreground">{props.subtitle}</p>}
+      {props.subtitle && <p className="text-sm text-muted-foreground mt-1">{props.subtitle}</p>}
     </div>
   );
 }

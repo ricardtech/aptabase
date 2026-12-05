@@ -9,6 +9,7 @@ import { Navigate } from "react-router-dom";
 import { twMerge } from "tailwind-merge";
 import frameworks from "./frameworks";
 import { getFrameworkInstructions } from "./customInstructions";
+import { WebInstallGuide } from "./WebInstallGuide";
 
 Component.displayName = "InstructionsPage";
 export function Component() {
@@ -29,8 +30,11 @@ export function Component() {
 
   return (
     <Page title={`${app.name} - Instruções`}>
-      <PageHeading title="Instruções do SDK" subtitle="Integre seu aplicativo com o nosso SDK" />
+      <PageHeading title="Instruções de Instalação" subtitle="Integre seu site ou aplicativo com a telemetria" />
       <div className="flex flex-col space-y-8 mt-8">
+        {/* Guia Web estilo Appwrite (script tag com App-Key preenchido) */}
+        <WebInstallGuide appKey={app.appKey} appName={app.name} />
+
         <div className="px-4 py-3 bg-muted max-w-fit rounded border">
           <p className="text-muted-foreground text-sm mb-1 font-medium">
             Chave de aplicativo para <span className="text-foreground font-semibold">{app.name}</span>
