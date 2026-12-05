@@ -197,6 +197,7 @@ public partial class Program
             builder.Services.AddHostedService<ResetErrorCountCronJob>();
         builder.Services.AddHostedService<PurgeDailySaltsCronJob>();
         builder.Services.AddHostedService<AlertBackgroundService>();
+        builder.Services.AddHostedService<MonitorBackgroundService>();
         builder.Services.AddSingleton<AlertSender>();
 
         if (appEnv.IsBillingEnabled)

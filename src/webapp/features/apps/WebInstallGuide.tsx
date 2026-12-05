@@ -10,8 +10,36 @@ export function WebInstallGuide({ appKey, appName }: { appKey: string; appName: 
   const [justCopied, setJustCopied] = useState(false);
 
   const host = "https://telemetry.ricardtech.top";
-  const snippet = `<script defer src="${host}/latest.js"
-  data-app-key="${appKey}"></script>`;
+  const snippet = `<!-- Aptabase Web Analytics (auto-hospedado) -->
+<script>
+(function () {
+  var CHAVE = '${appKey}';
+  var HOST = '${host}';
+  var sessao = sessionStorage.getItem('aptabase_sid') || crypto.randomUUID();
+  sessionStorage.setItem('aptabase_sid', sessao);
+
+  function enviar(nome, props) {
+    fetch(HOST + '/api/v0/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'App-Key': CHAVE },
+      credentials: 'omit',
+      body: JSON.stringify({
+        timestamp: new Date().toISOString(),
+        sessionId: sessao,
+        eventName: nome,
+        systemProps: { osName: 'Web', sdkVersion: 'aptabase-web@ricardtech' },
+        props: props || {}
+      })
+    }).catch(function () {});
+  }
+
+  // page_view com Referrer (alimenta Fontes de Tráfego e Engajamento)
+  enviar('page_view', {
+    'Referrer': document.referrer || '',
+    'Página': window.location.pathname
+  });
+})();
+</script>`;
 
   const copy = () => {
     navigator.clipboard.writeText(snippet);

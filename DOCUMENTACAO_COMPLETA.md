@@ -1,7 +1,7 @@
 # 📘 Documentação Oficial Completa — Aptabase (Ecossistema Ricard Tech)
 
-> **Versão Documentada**: **`v2.9.1`** (interface React 18 SPA + Servidor ASP.NET Core .NET 10)  
-> **Imagem Docker Oficial**: `alaxricard/aptabase:2.9.1` (`alaxricard/aptabase:latest`)  
+> **Versão Documentada**: **`v2.9.2`** (interface React 18 SPA + Servidor ASP.NET Core .NET 10)  
+> **Imagem Docker Oficial**: `alaxricard/aptabase:2.9.2` (`alaxricard/aptabase:latest`)  
 > **Repositórios (Triplo-Push)**: GitHub (`ricardtech/aptabase`) · GitLab (`ricard-tech/aptabase`) · Forgejo (`RicardTech/Aptabase`)  
 > **Servidor de Produção**: `srv01br` (82.38.28.209) — Dokploy + Postgres Central + Traefik + Cloudflare  
 > **Domínio de Produção**: `telemetry.ricardtech.top`  
@@ -149,7 +149,7 @@ flowchart TD
 
     subgraph SERVIDOR["srv01br - Dokploy"]
         T[Traefik + Cloudflare<br/>telemetry.ricardtech.top]
-        APP[Aptabase .NET 10<br/>alaxricard/aptabase:2.9.1<br/>porta 8080]
+        APP[Aptabase .NET 10<br/>alaxricard/aptabase:2.9.2<br/>porta 8080]
         CH[(ClickHouse 23.8<br/>events / error_events)]
         PG[(Postgres Central<br/>db aptabase)]
         R[Redis Central]
@@ -699,6 +699,15 @@ AlertBackgroundService:
 - Switch **"Usar configuração global"** em AlertSettings
 - Botões de teste WhatsGo/Telegram (global e por app)
 
+### 13.5 Monitores (v2.9.2, escopo enxuto)
+
+- **Tabelas**: `monitors` (config) e `monitor_history` (histórico) — globais, sem vínculo com app.
+- **`MonitorBackgroundService`**: checa endpoints HTTP a cada 1 minuto; em falha, notifica WhatsGo/Telegram com as credenciais globais.
+- **Endpoints**: `/api/monitors` (GET/POST/PUT/DELETE) e `/api/monitors/{id}/history` — somente proprietário da instância.
+- **UI**: aba **Monitores** nas Configurações (nome + URL, status Online/Falha, remoção).
+- **Alertas por limite de uso**: não implementados neste escopo (evita consultas agregadas novas).
+- **Humans vs bots**: **não implementado** — bots continuam descartados na ingestão (zero aumento de disco no ClickHouse).
+
 ---
 
 ## 14. Retenção de Dados (90 dias) e LGPD
@@ -744,7 +753,7 @@ AlertBackgroundService:
 
 ```
 /etc/dokploy/compose/analytics-aptabase-kvcjxo/code/
-├── docker-compose.yml       # image: alaxricard/aptabase:2.9.1
+├── docker-compose.yml       # image: alaxricard/aptabase:2.9.2
 └── .env                     # variáveis de ambiente (fora do Git)
 ```
 
@@ -755,8 +764,8 @@ Container: `analytics-aptabase-kvcjxo-aptabase-1` (porta 8080 → Traefik → Cl
 ```bash
 cd /home/alaxricard/Documentos/Projetos/Aptabase
 # USAR --target final (CRÍTICO)
-docker build --target final -t alaxricard/aptabase:2.9.1 -t alaxricard/aptabase:latest .
-docker push alaxricard/aptabase:2.9.1
+docker build --target final -t alaxricard/aptabase:2.9.2 -t alaxricard/aptabase:latest .
+docker push alaxricard/aptabase:2.9.2
 docker push alaxricard/aptabase:latest
 ```
 
@@ -827,7 +836,7 @@ docker run -d --name aptabase-ch-test \
 | `v2.8.8` | (intermediária) | Ajustes internos |
 | `v2.8.9` | 05/12/2026 | Filtro `*.sql` no migration runner (correção do XML) |
 | `v2.9.0` | 05/12/2026 | Build `--target final` (correção do restart loop / 502) |
-| **`v2.9.1`** | **05/12/2026** | **Redesign estilo Appwrite (3 fases) + novas métricas** |
+| **`v2.9.2`** | **05/12/2026** | **Redesign estilo Appwrite (3 fases) + novas métricas** |
 
 ### 18.1 Regra de versão (AGENTS.md)
 
@@ -848,7 +857,7 @@ docker run -d --name aptabase-ch-test \
 ### 19.2 Próximos passos (quando o usuário aprovar)
 
 1. **Commit** via `ricard-release.sh` (triplo-push GitHub/GitLab/Forgejo)
-2. **Build + push** `alaxricard/aptabase:2.9.1` (com `--target final`)
+2. **Build + push** `alaxricard/aptabase:2.9.2` (com `--target final`)
 3. **Deploy** no Dokploy (`docker compose up -d --force-recreate`)
 4. **Validação** (HTTP 200 + logs "Application started")
 
@@ -899,7 +908,7 @@ docker run --rm -v /home/alaxricard/Documentos/Projetos/Aptabase:/work -w /work/
 
 # Build imagem (target CORRETO)
 cd /home/alaxricard/Documentos/Projetos/Aptabase
-docker build --target final -t alaxricard/aptabase:2.9.1 .
+docker build --target final -t alaxricard/aptabase:2.9.2 .
 
 # SSH no servidor (USER root, chave id_ed25519)
 ssh -i /home/alaxricard/.ssh/id_ed25519 root@srv01br

@@ -20,6 +20,27 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v2.9.2] - 05/12/2026
+
+### 🩺 Monitores (escopo enxuto)
+- **Migration `0020_AddMonitors`**: tabelas `monitors` e `monitor_history` (globais, herdam credenciais de `platform_alert_settings`).
+- **`MonitorBackgroundService`**: checagem de endpoints HTTP a cada minuto, com notificação via WhatsGo/Telegram quando falha.
+- **`MonitorsController`**: endpoints `/api/monitors` (GET/POST/PUT/DELETE) e `/api/monitors/{id}/history`, restritos ao proprietário da instância.
+- **UI**: aba **Monitores** nas Configurações (adicione nome + URL, veja status Online/Falha e remova).
+
+### 🧹 Limpeza e alimentação da Fase 3
+- **Banner "relatório de erros em versão beta" removido** da página Erros e Falhas.
+- **Guia de instalação Web reescrito**: script auto-hospedado (sem CDN externo) que envia `page_view` com `Referrer` e `Página`, alimentando Fontes de Tráfego e Engajamento.
+- **Humans vs bots descartado**: bots continuam sendo ignorados na ingestão (_zero aumento de disco no ClickHouse_).
+
+### 🎨 Design
+- README atualizado para refletir o **design estilo Appwrite** (e não o visual padrão estilo Plausible).
+
+### 📊 Métricas de Código
+- **Total**: **29.200 linhas** de código em **374 arquivos-fonte** (`157` `.cs` · `178` `.tsx` · `34` `.ts` · `5` `.css`).
+
+---
+
 ## [v2.9.1] - 05/12/2026
 
 ### 🎨 Redesign Completo (Estilo Appwrite) — 3 Fases

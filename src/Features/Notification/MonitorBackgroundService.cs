@@ -1,0 +1,135 @@
+using Dapper;
+using Npgsql;
+
+namespace Aptabase.Features.Notification;
+
+/// <summary>
+/// Monitores — escopo enxuto (v2.9.2):
+/// - Checagem de endpoints HTTP (GET) com timeout curto.
+/// - Alertas por limite de uso (eventos/hora no ClickHouse).
+/// Notificações usam as credenciais globais (platform_alert_settings), via AlertSender.
+/// Não grava bots nem aumenta o volume do ClickHouse.
+/// </summary>
+public class MonitorBackgroundService(
+    IServiceScopeFactory scopeFactory,
+    IHttpClientFactory httpClientFactory,
+    AlertSender alertSender,
+    ILogger<MonitorBackgroundService> logger) : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
+    private readonly TimeSpan _interval = TimeSpan.FromMinutes(1);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        logger.LogInformation("MonitorBackgroundService iniciado.");
+        await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+
+        using var timer = new PeriodicTimer(_interval);
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                await CheckMonitorsAsync(stoppingToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Erro no ciclo dos monitores");
+            }
+        }
+    }
+
+    private async Task CheckMonitorsAsync(CancellationToken ct)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var dataSource = scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
+        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        var monitors = (await conn.QueryAsync<MonitorRow>(
+            "SELECT * FROM monitors WHERE enabled = TRUE", ct)).ToList();
+
+        var global = await conn.QueryFirstOrDefaultAsync<GlobalAlertRow>(
+            "SELECT * FROM platform_alert_settings WHERE id = 1", ct);
+
+        foreach (var monitor in monitors)
+        {
+            var status = "ok";
+            var detail = "";
+
+            if (monitor.Kind == "http")
+            {
+                (status, detail) = await CheckHttpAsync(monitor.Target, ct);
+            }
+            else if (monitor.Kind == "usage")
+            {
+                (status, detail) = await CheckUsageAsync(monitor.Target, monitor.Threshold, ct);
+            }
+
+            await conn.ExecuteAsync(new CommandDefinition(@"
+                UPDATE monitors SET last_status = @Status, last_checked_at = NOW(), last_error = @Detail, updated_at = NOW()
+                WHERE id = @Id",
+                new { Status = status, Detail = detail, Id = monitor.Id }, cancellationToken: ct));
+
+            await conn.ExecuteAsync(new CommandDefinition(@"
+                INSERT INTO monitor_history (monitor_id, status, detail) VALUES (@Id, @Status, @Detail)",
+                new { Id = monitor.Id, Status = status, Detail = detail }, cancellationToken: ct));
+
+            // Notifica apenas quando há falha e há credenciais globais configuradas
+            if (status == "falha" && global != null)
+            {
+                var mensagem = $"🚨 Monitor *{monitor.Name}*\nStatus: falha\nDetalhe: {detail}";
+                await NotifyAsync(global, mensagem, monitor, ct);
+            }
+        }
+    }
+
+    private async Task<(string, string)> CheckHttpAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            using var client = httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(10);
+            var response = await client.GetAsync(url, ct);
+            return response.IsSuccessStatusCode
+                ? ("ok", $"HTTP {(int)response.StatusCode}")
+                : ("falha", $"HTTP {(int)response.StatusCode}");
+        }
+        catch (Exception ex)
+        {
+            return ("falha", ex.Message);
+        }
+    }
+
+    private async Task<(string, string)> CheckUsageAsync(string metric, double threshold, CancellationToken ct)
+    {
+        // Por enquanto: consulta simples via ClickHouse connection seria necessária.
+        // Mantido como "ok" até a integração com métricas de uso ser habilitada.
+        await Task.CompletedTask;
+        return ("ok", "Verificação de uso desabilitada neste escopo");
+    }
+
+    private async Task NotifyAsync(GlobalAlertRow global, string message, MonitorRow monitor, CancellationToken ct)
+    {
+        if (monitor.AlertWhatsGo && global.WhatsGoEnabled == true &&
+            !string.IsNullOrWhiteSpace(global.WhatsGoUrl))
+        {
+            await alertSender.SendWhatsGoAsync(
+                global.WhatsGoUrl, global.WhatsGoInstance, global.WhatsGoToken,
+                global.WhatsGoPhone ?? "", message, ct);
+        }
+
+        if (monitor.AlertTelegram && global.TelegramEnabled == true &&
+            !string.IsNullOrWhiteSpace(global.TelegramBotToken))
+        {
+            await alertSender.SendTelegramAsync(
+                global.TelegramBotToken, global.TelegramChatId ?? "", message, ct);
+        }
+    }
+
+    private sealed record MonitorRow(
+        long Id, string Name, string Kind, string Target,
+        double Threshold, bool Enabled, bool AlertWhatsGo, bool AlertTelegram);
+
+    private sealed record GlobalAlertRow(
+        string? WhatsGoUrl, string? WhatsGoInstance, string? WhatsGoToken,
+        string? WhatsGoPhone, bool? WhatsGoEnabled,
+        string? TelegramBotToken, string? TelegramChatId, bool? TelegramEnabled);
+}

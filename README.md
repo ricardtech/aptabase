@@ -23,6 +23,13 @@
     <img src="https://raw.githubusercontent.com/alaxricardsilva/ricardtech-metrics/main/charts/aptabase.svg" alt="Métricas do Repositório" />
   </a>
 </p>
+
+<p align="center">
+  📊 <a href="https://github.com/alaxricardsilva/ricardtech-metrics"><strong>Repositório de Métricas (ricardtech-metrics)</strong></a>
+  · <a href="https://github.com/ricardtech/aptabase"><strong>GitHub</strong></a>
+  · <a href="https://gitlab.com/ricard-tech/aptabase"><strong>GitLab</strong></a>
+  · <a href="https://git.ricardtech.top/RicardTech/Aptabase"><strong>Forgejo</strong></a>
+</p>
 <!-- ricardtech-metrics:end -->
 
 O [Aptabase](https://github.com/ricardtech/aptabase) é uma alternativa open-source moderna ao Firebase Analytics e Google Analytics, especialmente desenvolvida para aplicativos Mobile (Android, iOS), Desktop e Web Apps.
@@ -82,7 +89,7 @@ services:
       retries: 5
 
   aptabase:
-    image: alaxricard/aptabase:2.9.1
+    image: alaxricard/aptabase:2.9.2
     restart: always
     ports:
       - "127.0.0.1:8190:8080"
