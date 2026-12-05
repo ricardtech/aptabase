@@ -24,14 +24,49 @@ export function NavMenu(props: { onNavigation?: VoidFunction }) {
     <div className="flex flex-col h-full justify-between">
       <div className="space-y-6">
         <NavCategory>
-          <NavItem label="Início" href="/" icon={IconLayoutGrid} onNavigation={props.onNavigation} />
+          <NavItem
+            label="Início"
+            href="/"
+            icon={IconLayoutGrid}
+            onNavigation={props.onNavigation}
+          />
+        </NavCategory>
+        <NavCategory title="Observabilidade">
+          <NavItem
+            label="Analytics"
+            disabled={!currentApp}
+            href={`/${currentApp?.id}/analytics`}
+            icon={IconGraph}
+            onNavigation={props.onNavigation}
+          />
+          <NavItem
+            label="Activity"
+            disabled={!currentApp || !!currentApp.lockReason}
+            href={`/${currentApp?.id}/activity`}
+            icon={IconActivityHeartbeat}
+            onNavigation={props.onNavigation}
+          />
+          <NavItem
+            label="Usage"
+            disabled={!currentApp || !!currentApp.lockReason}
+            href={`/${currentApp?.id}/usage`}
+            icon={IconGraph}
+            onNavigation={props.onNavigation}
+          />
+          <NavItem
+            label="Monitores"
+            disabled={!currentApp || !!currentApp.lockReason}
+            href={`/${currentApp?.id}/monitors`}
+            icon={IconGraph}
+            onNavigation={props.onNavigation}
+          />
         </NavCategory>
         <NavCategory title="Aplicativo">
           <NavItem
             label="Painel"
             disabled={!currentApp}
             href={`/${currentApp?.id}/`}
-            icon={IconGraph}
+            icon={IconLayoutGrid}
             onNavigation={props.onNavigation}
           />
           <NavItem
@@ -80,7 +115,7 @@ export function NavMenu(props: { onNavigation?: VoidFunction }) {
             label="Configurações"
             disabled={!currentApp || !currentApp.hasOwnership}
             disabledReason={
-              currentApp && !currentApp.hasOwnership ? "Settings are available only to application owners" : undefined
+              currentApp && !currentApp.hasOwnership ? "Configurações disponíveis apenas para proprietários do aplicativo" : undefined
             }
             href={`/${currentApp?.id}/settings`}
             icon={IconSettings}

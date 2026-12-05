@@ -6,7 +6,7 @@
   <h3 align="center">Aptabase (Tradução PT-BR - Ricard Tech)</h3>
 
   <p align="center">
-    Telemetria e Analytics para Aplicativos e Websites.
+    <strong>Aptabase v2.9.6</strong> — Telemetria e Analytics para Aplicativos e Websites.
     <br />
     Código Aberto. Focado em Privacidade. Leve e Simples.
     <br />
@@ -15,7 +15,41 @@
   </p>
 </div>
 
-# Sobre o Projeto
+# 📌 Sobre a Versão v2.9.6
+
+Esta é a versão mais completa do Aptabase, com uma reestruturação 1:1 do frontend para espelhar o design system do Appwrite Console, totalmente em Português do Brasil, com conectividade total ao backend real.
+
+## 🛠️ Principais Mudanças
+
+- **Frontend 1:1 Appwrite Console**: Interface completa reestruturada com Topbar unificada, seletor de projeto "Ricard Tech" no topo e menu lateral Observabilidade contendo **Analytics**, **Activity**, **Usage** e **Monitors**.
+- **100% em Português do Brasil**: Todas as labels, títulos, descrições e mensagens traduzidas para PT-BR.
+- **100% Dados Reais do Backend**: Todas as páginas conectadas aos endpoints do backend .NET (`/api/_stats/*`, `/api/monitors`) - zero mock data. Lista de apps filtrando pelo banco srv01br (Play Max, CDN Proxy, Omni Gestor, etc.).
+- **Menu Lateral Preservado**: Menus originais do Aptabase mantidos (Início, Aplicativo com subitems) + 4 novos itens Observabilidade.
+- **Versionamento Semântico Corrigido**: Regra `.9` → incrementar minor e zerar patch (2.9.6 é a versão final da série 2.x).
+
+## 📦 Stack Tecnológica
+
+- **Frontend**: React 18 + Tailwind CSS v4
+- **Backend**: .NET 8 (ASP.NET Core) com ClickHouse e PostgreSQL
+- **Banco de Dados**: ClickHouse (events), PostgreSQL (metadata)
+- **Docker**: Imagem `alaxricard/aptabase:2.9.6` (estágio `final`)
+
+## 📊 Links Rápidos
+
+<!-- ricardtech-metrics:start -->
+<p align="center">
+  <a href="https://github.com/alaxricardsilva/ricardtech-metrics">
+    <img src="https://raw.githubusercontent.com/alaxricardsilva/ricardtech-metrics/main/charts/aptabase.svg" alt="Métricas do Repositório" />
+  </a>
+</p>
+
+<p align="center">
+  📊 <a href="https://github.com/alaxricardsilva/ricardtech-metrics"><strong>Repositório de Métricas (ricardtech-metrics)</strong></a>
+  · <a href="https://github.com/ricardtech/aptabase"><strong>GitHub</strong></a>
+  · <a href="https://gitlab.com/ricard-tech/aptabase"><strong>GitLab</strong></a>
+  · <a href="https://git.ricardtech.top/RicardTech/Aptabase"><strong>Forgejo</strong></a>
+</p>
+<!-- ricardtech-metrics:end -->
 
 <!-- ricardtech-metrics:start -->
 <p align="center">

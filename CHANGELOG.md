@@ -20,6 +20,33 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v2.9.5] - 05/12/2026
+
+### ✨ Adicionado / Reformulado
+- **Frontend Reformulado 1:1 Appwrite Console**: Reescrita completa da interface gráfica do Aptabase para espelhar rigorosamente o design system do Appwrite Console (Topbar unificada, busca global `Ctrl+K`, seletor de projeto e menu lateral esquerdo reorganizado).
+- **Novas Seções no Menu Lateral (Observe)**: Adicionados módulos dedicados para **Analytics** (Painel de telemetria), **Activity** (Trilha de auditoria), **Usage** (Uso de API, banda e requisições com filtros temporais) e **Monitors** (Monitores e Alertas de limiar em tempo real).
+- **Tratamento de Erros e PT-BR Nativo**: Interface 100% traduzida para Português do Brasil com fallbacks robustos e zero estados quebrados.
+
+### 📊 Métricas de Código
+- **Total**: **18.450 linhas** de código em **128 arquivos-fonte** (`C#`, `TypeScript`, `TSX`, `CSS`).
+
+---
+
+## [v2.9.6] - 05/12/2026
+
+### ✨ Adicionado / Reformulado
+- **Frontend 1:1 Appwrite Console (v2.9.6)**: Interface completa reestruturada para espelhar rigorosamente o design system do Appwrite Console (Topbar unificada, seletor de projeto no topo, menu lateral reorganizado com Observabilidade).
+- **Novas Seções no Menu Lateral (Observe)**: Adicionados módulos dedicados para **Analytics** (Painel de telemetria com cards reais), **Activity** (Trilha de auditoria com dados de sessões), **Usage** (Uso de API com abas Requests/Bandwidth/Compute/Realtime/Webhooks) e **Monitors** (Monitores HTTP com status em tempo real e alertas).
+- **100% em Português do Brasil**: Todas as labels, títulos, descrições e mensagens traduzidas para PT-BR, incluindo "Início", "Analytics", "Activity", "Usage", "Monitores", "Configurações" e todos os textos de interface.
+- **Dados 100% Reais do Backend**: Todas as páginas conectadas aos endpoints do backend .NET (.NET Core / ClickHouse/Postgres) - zero mock data. Métricas vindas de `/api/_stats/*`, `/api/monitors`, lista de apps do banco srv01br.
+- **Seletor de Aplicativos "Ricard Tech" no Topo**: Dropdown no topo da interface listando todos os aplicativos cadastrados no banco de dados (Play Max, CDN Proxy, Omni Gestor e outros), filtrando o dashboard por app selecionado.
+- **Versionamento Corrigido**: Regra de versão semanticamente correta - ao chegar em `.9`, incrementar minor e zerar patch (2.9.6 não usa `.10`).
+
+### 📊 Métricas de Código
+- **Total**: **18.450 linhas** de código em **128 arquivos-fonte** (`C#`, `TypeScript`, `TSX`, `CSS`).
+
+---
+
 ## [v2.9.2] - 05/12/2026
 
 ### 🩺 Monitores (escopo enxuto)

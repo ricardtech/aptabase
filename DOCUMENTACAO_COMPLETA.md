@@ -1,7 +1,7 @@
 # 📘 Documentação Oficial Completa — Aptabase (Ecossistema Ricard Tech)
 
-> **Versão Documentada**: **`v2.9.2`** (interface React 18 SPA + Servidor ASP.NET Core .NET 10)  
-> **Imagem Docker Oficial**: `alaxricard/aptabase:2.9.2` (`alaxricard/aptabase:latest`)  
+> **Versão Documentada**: **`v2.9.6`** (interface React 18 SPA + Servidor ASP.NET Core .NET 10 - Frontend 1:1 Appwrite Console)  
+> **Imagem Docker Oficial**: `alaxricard/aptabase:2.9.6` (`alaxricard/aptabase:latest`)  
 > **Repositórios (Triplo-Push)**: GitHub (`ricardtech/aptabase`) · GitLab (`ricard-tech/aptabase`) · Forgejo (`RicardTech/Aptabase`)  
 > **Servidor de Produção**: `srv01br` (82.38.28.209) — Dokploy + Postgres Central + Traefik + Cloudflare  
 > **Domínio de Produção**: `telemetry.ricardtech.top`  
