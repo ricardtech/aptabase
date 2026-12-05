@@ -6,6 +6,20 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v2.8.8] - 04/12/2026
+
+### 🛠️ Infraestrutura & Correções
+- **Prevenção de Crescimento de Logs no ClickHouse (`etc/clickhouse/disable_system_logs.xml`)**:
+  - Adicionado arquivo de configuração XML para desabilitar tabelas internas de auditoria/telemetria do ClickHouse (`trace_log`, `metric_log`, `asynchronous_metric_log`, `query_log`, `query_thread_log`, `opentelemetry_span_log`, `part_log`, `text_log`, `processors_profile_log`, `session_log`), evitando acúmulo de gigabytes em disco.
+  - Volume montado automaticamente no `docker-compose.yml` e documentado no `README.md`.
+- **Correção da Imagem Docker (`alaxricard/aptabase:2.8.8`)**:
+  - Publicação da imagem completa baseada no estágio `final` do `Dockerfile` (corrigindo o loop de restart da `2.8.7` causado por build no estágio `server`).
+
+### 📊 Métricas de Código
+- **Total**: **27.399 linhas** de código em **358 arquivos-fonte** (`149` `.cs` · `171` `.tsx` · `35` `.ts` · `3` `.css`).
+
+---
+
 ## [v2.8.7] - 04/12/2026
 
 ### 🛠️ Correções

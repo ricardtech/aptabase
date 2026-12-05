@@ -65,6 +65,7 @@ services:
     restart: always
     volumes:
       - events-db-data:/var/lib/clickhouse
+      - ./etc/clickhouse/disable_system_logs.xml:/etc/clickhouse-server/config.d/disable_system_logs.xml:ro
     environment:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
@@ -81,7 +82,7 @@ services:
       retries: 5
 
   aptabase:
-    image: alaxricard/aptabase:2.8.7
+    image: alaxricard/aptabase:2.8.8
     restart: always
     ports:
       - "127.0.0.1:8190:8080"
