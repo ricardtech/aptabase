@@ -1177,15 +1177,15 @@ A versão **v3.0.0** consolida o novo console no padrão visual **Appwrite** man
 
 ## Apêndice — Métricas Reais de Código
 
-Medidas em 06/12/2026 para a **v3.0.0** (excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
+Medidas em 06/12/2026 para a **v3.0.1** (repositório completo, excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
-| `.cs` (servidor) | 131 | 11.099 |
-| `.tsx` (componentes React) | 184 | 15.449 |
+| `.cs` (servidor + testes) | 161 | 14.144 |
+| `.tsx` (componentes React) | 184 | 15.479 |
 | `.ts` (TypeScript) | 37 | 2.574 |
 | `.css` | 4 | 275 |
-| **Total (código-fonte)** | **356** | **29.397** |
+| **Total (código-fonte)** | **386** | **32.472** |
 | `.liquid` (queries) | 23 | 592 |
 | `.sql` (migrations) | 8 | 122 |
 | `.md` (documentação) | 63 | 9.117 |

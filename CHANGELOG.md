@@ -6,6 +6,16 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v3.0.1] - 06/12/2026
+
+### 🐛 Correções
+- **Autenticação de `/api/_stats/bandwidth`**: substituído `[Authorize]` pelo atributo nativo `[IsAuthenticated]` em [`BandwidthController.cs`](src/Features/Stats/BandwidthController.cs), corrigindo o `401 Unauthorized` que impedia a exibição do consumo de banda na API em produção.
+
+### 📊 Métricas de Código
+- **Total**: **32.472 linhas** de código em **386 arquivos-fonte** (`161` `.cs` · `184` `.tsx` · `37` `.ts` · `4` `.css`).
+
+---
+
 ## [v3.0.0] - 06/12/2026
 
 ### 🚀 Novas Funcionalidades (Appwrite Analytics + Banda Real)

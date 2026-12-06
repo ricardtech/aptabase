@@ -1,5 +1,4 @@
 using Aptabase.Features.Authentication;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 
@@ -16,8 +15,7 @@ public record BandwidthSummaryResponse(
     List<BandwidthSeriesPoint> Series,
     List<BandwidthAppConsumer> TopApps);
 
-[Authorize]
-[ApiController]
+[ApiController, IsAuthenticated]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class BandwidthController(NpgsqlDataSource dataSource) : Controller
 {
