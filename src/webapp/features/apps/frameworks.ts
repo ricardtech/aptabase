@@ -95,6 +95,18 @@ const frameworks: Record<string, FrameworkInstructions> = {
     icon: "https://aptabase.com/tools/unreal.svg",
     invert: true,
   },
+  vue: {
+    name: "Vue",
+    baseURL: "https://raw.githubusercontent.com/aptabase/aptabase-js/main/packages/vue/",
+    repository: "https://github.com/aptabase/aptabase-js/tree/main/packages/vue",
+    icon: "https://aptabase.com/tools/vue.svg",
+  },
+  nuxtjs: {
+    name: "Nuxt.js",
+    baseURL: "https://raw.githubusercontent.com/aptabase/aptabase-js/main/packages/nuxt/",
+    repository: "https://github.com/aptabase/aptabase-js/tree/main/packages/nuxt",
+    icon: "https://aptabase.com/tools/nuxt.svg",
+  },
   webapp: {
     name: "Web App (JS / TS)",
     baseURL: "https://raw.githubusercontent.com/aptabase/aptabase-js/main/packages/web/",

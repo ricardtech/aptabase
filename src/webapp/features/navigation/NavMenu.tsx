@@ -33,21 +33,21 @@ export function NavMenu(props: { onNavigation?: VoidFunction }) {
         </NavCategory>
         <NavCategory title="Observabilidade">
           <NavItem
-            label="Analytics"
+            label="Análise"
             disabled={!currentApp}
             href={`/${currentApp?.id}/analytics`}
             icon={IconGraph}
             onNavigation={props.onNavigation}
           />
           <NavItem
-            label="Activity"
+            label="Atividade"
             disabled={!currentApp || !!currentApp.lockReason}
             href={`/${currentApp?.id}/activity`}
             icon={IconActivityHeartbeat}
             onNavigation={props.onNavigation}
           />
           <NavItem
-            label="Usage"
+            label="Uso"
             disabled={!currentApp || !!currentApp.lockReason}
             href={`/${currentApp?.id}/usage`}
             icon={IconGraph}

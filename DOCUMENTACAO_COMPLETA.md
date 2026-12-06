@@ -84,7 +84,7 @@ A empresa evaluaou migrar para o **Appwrite Analytics** (lançado em Nov/2026), 
 | Fontes de tráfego | Não existia | **Widget de Referrer** (Google, AI, Social, Direto) |
 | engajamento | Não existia | **taxa de rejeição + visualizações por visita** |
 | properties | Apps soltos | **Agrupados**: Android / Web / Servidor |
-| Guia de instalação | Markdown genérico | **trecho de script pronto** com App-Key preenchido |
+| Guia de instalação | Markdown genérico | **trecho de script pronto** com App-Key preenchido — **v2.9.6**: Mantém compatibilidade com `@aptabase/web` para sites externos; o redesign 1:1 Console não afeta SDKs clientes. |
 
 ### 1.4 Fluxo Operacional Simplificado
 
@@ -509,7 +509,7 @@ install_id (coluna física, materializada na ingestão)
 | PlayMax Native | `APK/PlayMax_Native/.../AptabaseTelemetry.kt` | Kotlin | ✅ (DeviceHelper.getDeviceId) |
 | PlayMax Linux | `APK/PlayMax_Linux/src/telemetry.js` | Node.js | ✅ (/etc/machine-id hash) |
 | Pay_Hub servidor | `Projetos/Pay_Hub/servidor/src/services/telemetry/aptabase.ts` | TypeScript | ✅ (machine-id hash) |
-| Sites web | `@aptabase/web` | JS | via trecho de script |
+| Sites web | `@aptabase/web` | JS | via trecho de script (compatível v2.9.6) — **Nota**: O redesign 1:1 Appwrite Console não alterou o SDK cliente; o `@aptabase/web` continua funcionando como antes. Os novos screens (Analytics/Activity/Usage/Monitors) são pages internas do painel, não substitutos do SDK web. |
 
 > **Todos continuam funcionando sem alteração** — o redesign foi 100% interface e o Fase 3 adicionou apenas campos opcionais.
 
@@ -588,10 +588,34 @@ Configurável por `EVENTS_RETENTION_DAYS` (default 90). A coluna `ttl` é preenc
 | `/{appId}/instructions` | Guia de instalação |
 | `/{appId}/settings` | Configurações (alertas, geral, danger zone) |
 | `/{appId}/live/{sessionId}` | Detalhes da sessão |
+| `/{appId}/analytics` | **Analytics** — Cards de métricas, seletor de período, gráfico atividade, apps grid |
+| `/{appId}/activity` | **Activity** — Trilha de auditoria com sessões recentes |
+| `/{appId}/usage` | **Usage** — Abas Requests/Bandwidth/Compute/Realtime/Webhooks, seletores de tempo |
+| `/{appId}/monitors` | **Monitors** — Status HTTP, checks, métricas em tempo real |
 
 ### 10.2 Componentes visuais (`src/webapp/components/`)
 
 Accordion, Alert, Badge, Button, Chart, Command, Dialog, EmptyState, ErrorState, GrowthIndicator, Label, LazyLoad, LoadingState, Markdown, Page, PingSignal, Popover, PwaPrompt, RegionFlag, Select, Switch, Tabs, TextInput, ToggleGroup, Tooltip, UpdateNotifier.
+
+### 10.2.1 NavMenu — Menu lateral (100% PT-BR)
+
+| Item | Label PT-BR | Rota | Observação |
+|---|---|---|---|
+| Início | `Início` | `/` | |
+| Observabilidade | `Observabilidade` | — | Categoria |
+| Análise | `Análise` | `/{appId}/analytics` | Novo v2.9.6 |
+| Atividade | `Atividade` | `/{appId}/activity` | Novo v2.9.6 |
+| Uso | `Uso` | `/{appId}/usage` | Novo v2.9.6 |
+| Monitores | `Monitores` | `/{appId}/monitors` | Novo v2.9.6 |
+| Aplicativo | `Aplicativo` | — | Categoria |
+| Painel | `Painel` | `/{appId}/` | |
+| Visualização ao Vivo | `Visualização ao Vivo` | `/{appId}/live` | |
+| Usuários e Sessões | `Usuários e Sessões` | `/{appId}/sessions` | |
+| Funis de Conversão | `Funis de Conversão` | `/{appId}/funnels` | |
+| Erros e Falhas | `Erros e Falhas` | `/{appId}/errors` | |
+| Exportar | `Exportar` | `/{appId}/export` | |
+| Instruções | `Instruções` | `/{appId}/instructions` | |
+| Configurações | `Configurações` | `/{appId}/settings` | |
 
 ### 10.3 Widgets do painel (`src/webapp/features/analytics/dashboard/`)
 
@@ -608,6 +632,137 @@ Accordion, Alert, Badge, Button, Chart, Command, Dialog, EmptyState, ErrorState,
 | `EngagementWidget` | **taxa de rejeição + visualizações por visita (v2.9.1)** |
 | `MainChartWidget`, `EventsChartWidget` | Gráficos |
 | `WidgetContainer` | Container arrastável (dnd-kit) dos cards |
+
+---
+
+## 10.4 Script Tag vs SDK — Entendendo as Duas Formas de Rastreamento
+
+O Aptabase oferece **duas formas complementares** de integrar rastreamento ao seu projeto. É importante entender a diferença para escolher a melhor abordagem para cada caso:
+
+### 10.4.1 Script Tag (HTML `<script>`)
+
+**O que é:** Um bloco de código JavaScript hospedado no domínio do Aptabase que é incluído no `<head>` do seu site.
+
+**Como implementar:** Adicione uma única vez no layout global do seu site (ex: `public/index.html` em Astro/Vite, `layouts/navbar.astro` em Astro, etc.):
+
+```html
+<script src="https://telemetry.ricardtech.top/scripts/aptabase.js"
+        appKey="SEU_APP_KEY_AQUI"
+        async defer>
+</script>
+```
+
+**Vantagens:**
+- ✅ **Zero código no repositório** — o script é externo, não bagunça seu `package.json`
+- ✅ **Rastreamento automático de páginaview** — toda navegação é tracked automaticamente
+- ✅ **Compatível com qualquer tecnologia** — funciona em HTML puro, Astro, Vue, React, Next.js, PHP, etc.
+- ✅ **Mais seguro** — não há segredos expostos no código fonte do cliente
+- ✅ **Manutenção zero** — atualizações são no servidor Aptabase, não no cliente
+
+**Limitações:**
+- ⚠️ Apenas tracks eventos básicos e páginaviews
+- ⚠️ Menos controle sobre dados do sistema (OS, device model requer SDK)
+- ⚠️ Não funciona para rastreamento de apps nativos (Android/iOS) — precisa de SDK nativo
+
+**Quando usar:**
+- Sites institucionais, blogs, landing pages
+- Projetos onde não quer instalar npm packages
+- Projetos multi-tecnologia (existe um site React + outro Vue + outro HTML puro)
+- Ququer rastreamento rápido sem configurar build tools
+
+---
+
+### 10.4.2 SDK (Package Manager)
+
+**O que é:** Um pacote npm/bun/piper que é instalado no seu projeto e inicializado via código.
+
+**Como implementar:** Depende da tecnologia:
+
+| Tecnologia | Comando Instalação |
+|---|---|
+| **React / Next.js / Remix** | `bun add @aptabase/react` |
+| **Vue / Nuxt.js** | `bun add @aptabase/vue` ou `@aptabase/nuxt` |
+| **Python** | `pip install aptabase` |
+| **Android (Kotlin)** | `implementation("com.aptabase:aptabase-kotlin:...")` no `build.gradle.kts` |
+| **Swift (iOS)** | Swift Package Manager: `https://github.com/aptabase/aptabase-swift` |
+| **Flutter** | `flutter pub add aptabase_flutter` |
+| **Tauri** | `bun add @aptabase/tauri` + plugin Rust |
+| **Electron** | `bun add @aptabase/electron` |
+| **React Native** | `bun add @aptabase/react-native` |
+| **.NET MAUI** | `dotnet add package Aptabase.Maui` |
+| **Unity** | Via UPM: `https://github.com/aptabase/aptabase-unity.git` |
+| **NativeScript** | `ns plugin add nativescript-aptabase` |
+
+**Vantagens:**
+- ✅ **Controle total** — pode trackEvents customizados com propriedades complexas
+- ✅ **Dados do sistema completos** — OS, device model, browser, resolução, etc.
+- ✅ **Eventos avançados** — funis, conversões, propriedades de usuário identificadas
+- ✅ **Funciona para apps nativos** — Android, iOS, Flutter, React Native, Tauri, Electron
+- ✅ **Mais flexibilidade** — pode enviar dados estruturados, metadados, etc.
+
+**Limitações:**
+- ⚠️ Requer instalação no projeto (`package.json`, `Cargo.toml`, `build.gradle.kts`, etc.)
+- ⚠️ Mais código no repositório (mas é código aberto e bem testado)
+- ⚠️ Para React/Vite/Astro: precisa configurar o `AptabaseProvider` no layout raiz
+
+**Quando usar:**
+- Aplicações web complexas que precisam de dados detalhados
+- Apps móveis (Android/iOS/Flutter/React Native)
+- Apps desktop (Tauri, Electron)
+- Quando precisam de propriedades customizadas em eventos (ex: `trackEvent("compra", { produto_id, valor, cliente_tier })`)
+- Quando a equipe já usa build tools (bun, pip, dotnet, flutter, etc.)
+
+---
+
+### 10.4.3 Quando Usar Os Dois Juntos?
+
+**Sim!** As duas abordagens são **complementares**, não exclusivas. Você pode usar as duas ao mesmo tempo:
+
+```html
+<!-- No <head> do seu site: Script Tag → rastreia páginaview automaticamente -->
+<script src="https://telemetry.ricardtech.top/scripts/aptabase.js"
+        appKey="SEU_APP_KEY_AQUI"
+        async defer>
+</script>
+
+<!-- No seu componente React root: SDK → rastreia eventos customizados -->
+<AptabaseProvider appKey="SEU_APP_KEY_AQUI">
+  {children}
+</AptabaseProvider>
+```
+
+**Isso funciona porque:**
+- O **script tag** envia `page_view` toda vez que a URL muda
+- O **SDK** permite que você envie eventos customizados (`trackEvent("comprar", {...})`), dados do sistema avançados, e tenha mais controle
+
+**Exemplo prático para um site Vue + painel admin:**
+1. **Script tag** no `index.html` → rastreia visitas das páginas públicas
+2. **SDK `@aptabase/vue`** no componente raiz → rastreia ações do painel admin (login, operações, etc.)
+
+---
+
+### 10.4.4 Resumo Comparativo
+
+| Característica | Script Tag | SDK |
+|---|---|---|
+| **Instalação** | `<script>` no HTML | `bun add / pip / dotnet / flutter` etc. |
+| **Arquivos no repo** | Nenhum (externo) | Sim (dependências) |
+| **Páginaview auto** | ✅ Sim | ✅ Sim (se configurado) |
+| **Eventos customizados** | ⚠️ Limitado | ✅ Completo |
+| **Dados do sistema** | ⚠️ Básico | ✅ Completo (OS, device, browser) |
+| **Funciona em apps nativos** | ❌ Não | ✅ Sim (Android, iOS, etc.) |
+| **Manutenção** | Zero (servidor) | Atualizar dependências |
+| **Melhor para...** | Sites institucionais, blogs, multiplataforma | Apps web complexas, apps móveis/desktop |
+
+---
+
+### 10.4.5 Resumo para Desenvolvedores
+
+> **Script Tag** = Rastreamento básico, rápido, sem configurar nada no projeto. Use para sites simples, blogs, landing pages ou como complemento ao SDK.
+
+> **SDK** = Rastreamento avançado, com controle total sobre eventos e dados. Use para aplicações web complexas, apps móveis/desktop, quando precisam de propriedades customizadas nos eventos.
+
+> **Os dois juntos** = O melhor dos dois mundos. Script tag rastreia páginaviews automaticamente; SDK envia eventos customizados e dados detalhados.
 
 ### 10.4 Hooks e estado
 
@@ -781,13 +936,37 @@ docker logs --tail 30 analytics-aptabase-kvcjxo-aptabase-1     # conferir "Appli
 curl -s -o /dev/null -w '%{http_code}' https://telemetry.ricardtech.top/  # deve ser 200
 ```
 
-### 16.4 Triplo-Push Git (quando fizer release)
+### 16.4 Triplo-Push Git (release v2.9.6)
 
 ```bash
-bash /home/alaxricard/Documentos/.agents/scripts/ricard-release.sh --auto
+# Script unificado — faz commit, tag e push nos 3 repositórios
+bash /home/alaxricard/Documentos/.agents/scripts/ricard-release.sh v2.9.6 "Frontend 1:1 Appwrite Console - Monitores, Analytics, Usage, Activity 100% PT-BR com dados reais do ClickHouse/Backend"
 ```
 
-> ⚠️ **Neste momento o usuário pediu para NÃO fazer commit nem push.** Alterações estão no working tree local.
+> ✅ **Este script executa automaticamente:**
+> 1. Commit em PT-BR dos arquivos alterados (inclui CHANGELOG e README)
+> 2. Tag anotada v2.9. nos 3 repositórios (GitHub, Forgejo, GitLab)
+> 3. Release nas 3 plataformas (GitHub Release, Forgejo Release, GitLab Release)
+> 4. Build e push da Docker image `alaxricard/aptabase:2.9.6` e `:latest`
+> 5. Triplo-push da branch main para os 3 remotes
+
+> ⚠️ **O usuário deve confirmar a execução.** O script NÃO deve ser rodado automaticamente em ambientes CI sem revisão, pois solicita confirmação de tag e release notes.
+
+### 16.5 Docker Image
+
+```bash
+# Build da imagem final (estágio production)
+docker build --target final -t alaxricard/aptabase:2.9.6 -t alaxricard/aptabase:latest .
+
+# Push para Docker Hub
+docker push alaxricard/aptabase:2.9.6
+docker push alaxricard/aptabase:latest
+```
+
+> A imagem inclui:
+> - Estágio `build`: `node:20-alpine` + `bun` — `bun run build` (Vite + React 18 + Tailwind v4)
+> - Estágio `final`: `mcr.microsoft.com/dotnet/aspnet:10` — copia `wwwroot/` para o servidor Kestrel
+> - Tamanho final: ~641MB com todos os assets otimizados
 
 ---
 

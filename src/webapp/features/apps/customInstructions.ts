@@ -456,6 +456,121 @@ Aptabase.trackEvent("app_aberto");
 \`\`\`
 `;
 
+    case "vue":
+      return `
+# SDK do Aptabase para Vue
+
+Compatível com Vue 3 e Vue Composition API.
+
+## 1. Instalação
+
+\`\`\`bash
+bun add @aptabase/vue
+\`\`\`
+
+## 2. Inicialização
+
+No componente raiz da sua aplicação (ex: \`src/components/App.vue\`):
+
+\`\`\`typescript
+import { AptabasePlugin } from "@aptabase/vue";
+
+app.use(AptabasePlugin, {
+  appKey: "${appKey}",
+  appName: "Meu Aplicativo Vue"
+});
+\`\`\`
+
+## 3. Rastreamento de Eventos
+
+\`\`\`typescript
+<template>
+  <button @click="trackEvent">Clique</button>
+</template>
+
+<script setup>
+import { Aptabase } from "@aptabase/vue";
+
+const { trackEvent } = Aptabase;
+
+defineOptions(App, {
+  name: "MinhaAplicacaoVue"
+});
+
+// Evento simples
+trackEvent("botao_clicado");
+
+// Evento com propriedades
+trackEvent("compra_realizada", {
+  produto: "Plano Pro",
+  valor: 99.90
+});
+</script>
+\`\`\`
+`;
+
+    case "nuxtjs":
+      return `
+# SDK do Aptabase para Nuxt.js
+
+Compatível com Nuxt 3 e App Router.
+
+## 1. Instalação
+
+\`\`\`bash
+bun add @aptabase/nuxt
+\`\`\`
+
+## 2. Configuração
+
+No arquivo \`nuxt.config.ts\`:
+
+\`\`\`typescript
+defineNuxtConfig({
+  modules: [
+    '@aptabase/nuxt',
+  ],
+
+  aptabase: {
+    appKey: "${appKey}",
+    // Optional: custom host
+    // host: 'https://telemetry.your-domain.com'
+  }
+})
+\`\`\`
+
+## 3. Rastreamento de Eventos
+
+No seu componente ou página:
+
+\`\`\`typescript
+<template>
+  <button @click="trackEvent">Clique</button>
+</template>
+
+<script setup>
+definePageMeta({
+  aptabase: {
+    track: {
+      onMounted: true,
+    }
+  }
+})
+
+const { trackEvent } = useAptabase()
+
+// Evento simples
+trackEvent("botao_clicado")
+
+// Evento com propriedades
+trackEvent("compra_realizada", {
+  produto: "Plano Pro",
+  valor: 99.90
+})
+</script>
+\`\`\`
+`;
+
     default:
       return `
 # Instruções de Instalação do SDK
