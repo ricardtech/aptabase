@@ -1,11 +1,11 @@
 # 📘 Documentação Oficial Completa — Aptabase (Ecossistema Ricard Tech)
 
-> **Versão Documentada**: **`v2.9.6`** (interface React 18 SPA + Servidor ASP.NET Core .NET 10 - Frontend 1:1 Appwrite Console)  
-> **Imagem Docker Oficial**: `alaxricard/aptabase:2.9.6` (`alaxricard/aptabase:latest`)  
+> **Versão Documentada**: **`v2.9.7`** (interface React 18 SPA + Servidor ASP.NET Core .NET 10 - Frontend 1:1 Appwrite Console - Corrigido erros de Kerberos e MonitorRow)  
+> **Imagem Docker Oficial**: `alaxricard/aptabase:2.9.7` (`alaxricard/aptabase:latest`)  
 > **Repositórios (Triplo-Push)**: GitHub (`ricardtech/aptabase`) · GitLab (`ricard-tech/aptabase`) · Forgejo (`RicardTech/Aptabase`)  
 > **Servidor de Produção**: `srv01br` (82.38.28.209) — Dokploy + Postgres Central + Traefik + Cloudflare  
 > **Domínio de Produção**: `telemetry.ricardtech.top`  
-> **Última Atualização**: 05/12/2026  
+> **Última Atualização**: 06/12/2026  
 > **Público-Alvo**: Fundador/Operador, Engenheiros e **qualquer Assistente de IA** (ChatGPT, Claude, OpenCode, Gemini, Cursor, Windsurf, etc.) que assuma o desenvolvimento ou manutenção deste projeto em uma nova sessão **sem acesso ao histórico de conversas anteriores**.
 
 ---

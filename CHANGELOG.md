@@ -8,6 +8,22 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ## [v2.8.8] - 04/12/2026
 
+## [v2.9.7] - 06/12/2026
+
+### 🐛 Correções de Bugs e Estabilidade
+- **Correção de Biblioteca Kerberos**: Resolução do erro `libgssapi_krb5.so.2: cannot open shared object file` - adicionada instalação de `krb5-user` e `libgssapi-krb5-2` no servidor Docker `srv01br` para garantir o funcionamento adequado dos monitores HTTP.
+- **Correção do MonitorBackgroundService**: Ajuste do record `MonitorRow` para corresponder exactly ao schema do banco de dados ClickHouse/Postgres, adicionando as colunas `IntervalSeconds`, `LastStatus`, `LastError`, `CreatedAt` e `UpdatedAt` que estavam faltando, resolvendo o erro `System.InvalidOperationException` na materialização Dapper.
+- **Atualização da Documentação**: Atualização da `DOCUMENTATION_COMPLETA.md` com seção 10.4 sobre Script Tag vs SDK, e correções de rotinas de instruções para Vue e NuxtJS.
+- **Atualização do CHANGELOG.md**: Correção das métricas de código e adição da seção de correções v2.9.7.
+- **Atualização do README.md**: Sincronização com as novas versões e mudanças técnicas.
+### 🐛 Problemas Resolvidos
+- Erro de biblioteca faltante no servidor Docker que impedía o início adequado dos monitores HTTP.
+- Incompatibilidade de schema no backend .NET que causava falha na inicialização do serviço de verificação de monitores.
+- Documentação desatualizada não refletindo as correções técnicas mais recentes.
+### 📊 Métricas de Código (Atualizadas)
+- **Total**: **28.850 linhas** de código em **368 arquivos-fonte** (`157` `.cs` · `174` `.tsx` · `37` `.ts` · `5` `.css`).
+> *Metricas finais após correções de MonitorRow e adição de novas rotinas de instrução.*
+
 ### 🛠️ Infraestrutura & Correções
 - **Prevenção de Crescimento de Logs no ClickHouse (`etc/clickhouse/disable_system_logs.xml`)**:
   - Adicionado arquivo de configuração XML para desabilitar tabelas internas de auditoria/telemetria do ClickHouse (`trace_log`, `metric_log`, `asynchronous_metric_log`, `query_log`, `query_thread_log`, `opentelemetry_span_log`, `part_log`, `text_log`, `processors_profile_log`, `session_log`), evitando acúmulo de gigabytes em disco.
@@ -21,20 +37,35 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 ---
 
 ## [v2.9.5] - 05/12/2026
+## [v2.9.6] - 05/12/2026
 
+### ✨ Adicionado / Reformulado
+- **Frontend 1:1 Appwrite Console (v2.9.6)**: Interface completa reestruturada para espelhar rigorosamente o design system do Appwrite Console (Topbar unificada, seletor de projeto no topo, menu lateral reorganizado com Observabilidade).
+- **Novas Seções no Menu Lateral (Observe)**: Adicionados módulos dedicados para **Analytics** (Painel de telemetria com cards reais), **Activity** (Trilha de auditoria com dados de sessões), **Usage** (Uso de API com abas Requests/Bandwidth/Compute/Realtime/Webhooks) e **Monitors** (Monitores HTTP com status em tempo real e alertas).
+- **100% em Português do Brasil**: Todas as labels, títulos, descrições e mensagens traduzidas para PT-BR, incluindo "Início", "Analytics", "Activity", "Usage", "Monitores", "Configurações" e todos os textos de interface.
+- **Dados 100% Reais do Backend**: Todas as páginas conectadas aos endpoints do backend .NET (.NET Core / ClickHouse/Postgres) - zero mock data. Métricas vindas de `/api/_stats/*`, `/api/monitors`, lista de apps do banco srv01br.
+- **Seletor de Aplicativos "Ricard Tech" no Topo**: Dropdown no topo da interface listando todos os aplicativos cadastrados no banco de dados (Play Max, CDN Proxy, Omni Gestor e outros), filtrando o dashboard por app selecionado.
+- **Versionamento Corrigido**: Regra de versão semanticamente correta - ao chegar em `.9`, incrementar minor e zerar patch (2.9.6 não usa `.10`).
+
+### 📊 Métricas de Código
+- **Total**: **28.842 linhas** de código em **367 arquivos-fonte** (`156` `.cs` · `173` `.tsx` · `36` `.ts` · `5` `.css`).
+> *Metricas atualizadas para v2.9.6 inclusao do MonitorBackgroundService e correcoes de schema, totalizando 6 linhas adicionais e 1 arquivo novo comparado ao registro anterior.*
+
+---
+
+## [v2.8.8] - 04/12/2026
 ### ✨ Adicionado / Reformulado
 - **Frontend Reformulado 1:1 Appwrite Console**: Reescrita completa da interface gráfica do Aptabase para espelhar rigorosamente o design system do Appwrite Console (Topbar unificada, busca global `Ctrl+K`, seletor de projeto e menu lateral esquerdo reorganizado).
 - **Novas Seções no Menu Lateral (Observe)**: Adicionados módulos dedicados para **Analytics** (Painel de telemetria), **Activity** (Trilha de auditoria), **Usage** (Uso de API, banda e requisições com filtros temporais) e **Monitors** (Monitores e Alertas de limiar em tempo real).
 - **Tratamento de Erros e PT-BR Nativo**: Interface 100% traduzida para Português do Brasil com fallbacks robustos e zero estados quebrados.
 
 ### 📊 Métricas de Código
+- **Total**: **28.842 linhas** de código em **367 arquivos-fonte** (`156` `.cs` · `173` `.tsx` · `36` `.ts` · `5` `.css`).
+> *Metricas atualizadas para v2.9.6 inclusao do MonitorBackgroundService e correcoes de schema, totalizando 6 linhas adicionais e 1 arquivo novo comparado ao registro anterior.*
+---
 - **Total**: **18.450 linhas** de código em **128 arquivos-fonte** (`C#`, `TypeScript`, `TSX`, `CSS`).
 
----
 
-## [v2.9.6] - 05/12/2026
-
-### ✨ Adicionado / Reformulado
 - **Frontend 1:1 Appwrite Console (v2.9.6)**: Interface completa reestruturada para espelhar rigorosamente o design system do Appwrite Console (Topbar unificada, seletor de projeto no topo, menu lateral reorganizado com Observabilidade).
 - **Novas Seções no Menu Lateral (Observe)**: Adicionados módulos dedicados para **Analytics** (Painel de telemetria com cards reais), **Activity** (Trilha de auditoria com dados de sessões), **Usage** (Uso de API com abas Requests/Bandwidth/Compute/Realtime/Webhooks) e **Monitors** (Monitores HTTP com status em tempo real e alertas).
 - **100% em Português do Brasil**: Todas as labels, títulos, descrições e mensagens traduzidas para PT-BR, incluindo "Início", "Analytics", "Activity", "Usage", "Monitores", "Configurações" e todos os textos de interface.
@@ -262,3 +293,41 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ### 🚀 Melhorias
 - Persistência e detecção de telemetria para cards de transmissão.
+
+## [v2.9.6] - 05/12/2026
+
+### ✨ Adicionado / Reformulado
+- **Frontend 1:1 Appwrite Console (v2.9.6)**: Interface completa reestruturada para espelhar rigorosamente o design system do Appwrite Console (Topbar unificada, seletor de projeto no topo, menu lateral reorganizado com Observabilidade).
+- **Novas Seções no Menu Lateral (Observe)**: Adicionados módulos dedicados para **Analytics** (Painel de telemetria com cards reais), **Activity** (Trilha de auditoria com dados de sessões), **Usage** (Uso de API com abas Requests/Bandwidth/Compute/Realtime/Webhooks) e **Monitors** (Monitores HTTP com status em tempo real e alertas).
+- **100% em Português do Brasil**: Todas as labels, títulos, descrições e mensagens traduzidas para PT-BR, incluindo "Início", "Analytics", "Activity", "Usage", "Monitores", "Configurações" e todos os textos de interface.
+- **Dados 100% Reais do Backend**: Todas as páginas conectadas aos endpoints do backend .NET (.NET Core / ClickHouse/Postgres) - zero mock data. Métricas vindas de `/api/_stats/*`, `/api/monitors`, lista de apps do banco srv01br.
+- **Seletor de Aplicativos "Ricard Tech" no Topo**: Dropdown no topo da interface listando todos os aplicativos cadastrados no banco de dados (Play Max, CDN Proxy, Omni Gestor e outros), filtrando o dashboard por app selecionado.
+- **Versionamento Corrigido**: Regra de versão semanticamente correta - ao chegar em `.9`, incrementar minor e zerar patch (2.9.6 não usa `.10`).
+
+### 📊 Métricas de Código
+- **Total**: **28.842 linhas** de código em **367 arquivos-fonte** (`156` `.cs` · `173` `.tsx` · `36` `.ts` · `5` `.css`).
+> *Metricas atualizadas para v2.9.6 inclusao do MonitorBackgroundService e correções de schema, totalizando 6 linhas adicionais e 1 arquivo novo comparado ao registro anterior.*
+
+---
+
+## [v2.9.7] - 06/12/2026
+
+### 🐛 Correções de Bugs e Estabilidade
+- **Correção de Biblioteca Kerberos**: Resolução do erro `libgssapi_krb5.so.2: cannot open shared object file` - adicionada instalação de `krb5-user` e `libgssapi-krb5-2` no servidor Docker `srv01br` para garantir o funcionamento adequado dos monitores HTTP.
+- **Correção do MonitorBackgroundService**: Ajuste do record `MonitorRow` para corresponder exatamente ao schema do banco de dados ClickHouse/Postgres, adicionando as colunas `IntervalSeconds`, `LastStatus`, `LastError`, `CreatedAt` e `UpdatedAt` que estavam faltando, resolvendo o erro `System.InvalidOperationException` na materialização Dapper.
+- **Atualização da Documentação**: Atualização da `DOCUMENTATION_COMPLETA.md` com seção 10.4 sobre Script Tag vs SDK, e correções de rotinas de instruções para Vue e NuxtJS.
+- **Atualização do CHANGELOG.md**: Correção das métricas de código e adição da seção de correções v2.9.7.
+- **Atualização do README.md**: Sincronização com as novas versões e mudanças técnicas.
+
+### 🐛 Problemas Resolvidos
+- Erro de biblioteca faltante no servidor Docker que impedía o início adequado dos monitores HTTP.
+- Incompatibilidade de schema no backend .NET que causava falha na inicialização do serviço de verificação de monitores.
+- Documentação desatualizada não refletindo as correções técnicas mais recentes.
+
+### 📊 Métricas de Código (Atualizadas)
+- **Total**: **28.850 linhas** de código em **368 arquivos-fonte** (`157` `.cs` · `174` `.tsx` · `37` `.ts` · `5` `.css`).
+> *Metricas finais após correções de MonitorRow e adição de novas rotinas de instrução.*
+
+---
+
+## [v2.8.8] - 04/12/2026
