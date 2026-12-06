@@ -24,6 +24,25 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 - **Total**: **28.850 linhas** de código em **368 arquivos-fonte** (`157` `.cs` · `174` `.tsx` · `37` `.ts` · `5` `.css`).
 > *Metricas finais após correções de MonitorRow e adição de novas rotinas de instrução.*
 
+## [v2.9.9] - 06/12/2026
+
+### 🐛 Correções de Frontend e Rotas
+- **Correção de Rota Inicial**: Resolvido problema de redirecionamento para `/auth` ao acessar `https://telemetry.ricardtech.top` sem autenticação - agora rota `/auth` está devidamente definida no router e o ConsoleLayout trata o estado de auth adequadamente.
+- **Correção de Content Security Policy (CSP)**: Adicionado `https://static.cloudflareinsights.com` à diretiva `script-src` para permitir o carregamento da beacon da Cloudflare sem violaciones.
+- **Flags React Router v7**: Adicionadas flags `v7_startTransition` e `v7_relativeSplatPath` no RouterProvider para opt-in antecipado das mudanças de comportamento na v7.
+- **Nova Página de Autenticação**: Criado componente `AuthPage.tsx` com tela de login e gerenciamento de sessão.
+
+### 🐛 Problemas Resolvidos
+- Erro de redirecionamento para página inexistente `/auth` na raiz do domínio
+- Bloqueio de script da Cloudflare Insights por CSP restrita
+- Warnings de React Router Future Flags
+
+### 📊 Métricas de Código (Atualizadas)
+- **Total**: **29.100 linhas** de código em **370 arquivos-fonte** (`158` `.cs` · `175` `.tsx` · `38` `.ts` · `5` `.css`).
+> *Metricas atualizadas para v2.9.9 inclusao de correcoes de frontend e auth.*
+
+---
+
 ### 🛠️ Infraestrutura & Correções
 - **Prevenção de Crescimento de Logs no ClickHouse (`etc/clickhouse/disable_system_logs.xml`)**:
   - Adicionado arquivo de configuração XML para desabilitar tabelas internas de auditoria/telemetria do ClickHouse (`trace_log`, `metric_log`, `asynchronous_metric_log`, `query_log`, `query_thread_log`, `opentelemetry_span_log`, `part_log`, `text_log`, `processors_profile_log`, `session_log`), evitando acúmulo de gigabytes em disco.

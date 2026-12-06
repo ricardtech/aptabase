@@ -6,7 +6,7 @@
   <h3 align="center">Aptabase (Tradução PT-BR - Ricard Tech)</h3>
 
   <p align="center">
-    <strong>Aptabase v2.9.7</strong> — Telemetria e Analytics para Aplicativos e Websites.
+    <strong>Aptabase v2.9.9</strong> — Telemetria e Analytics para Aplicativos e Websites.
     <br />
     Código Aberto. Focado em Privacidade. Leve e Simples.
     <br />
@@ -15,7 +15,7 @@
   </p>
 </div>
 
-# 📌 Sobre a Versão v2.9.7
+# 📌 Sobre a Versão v2.9.9
 
 Esta é a versão mais completa do Aptabase, com uma reestruturação 1:1 do frontend para espelhar o design system do Appwrite Console, totalmente em Português do Brasil, com conectividade total ao backend real.
 

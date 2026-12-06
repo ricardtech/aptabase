@@ -6,6 +6,7 @@ COPY ./src/Aptabase.csproj /work/src
 
 ARG TARGETARCH
 RUN dotnet restore "./Aptabase.csproj" -a $TARGETARCH
+RUN apt-get update && apt-get install -y krb5-user libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
 
 COPY ./etc/clickhouse /work/etc/clickhouse
 COPY ./etc/geoip /work/etc/geoip

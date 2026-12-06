@@ -5,7 +5,7 @@ import { AppSelector } from "../features/apps";
 import { useAuthState } from "../features/auth";
 import { MobileSidebar, NavMenu, UserMenu } from "../features/navigation";
 import { useEffect, useState } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useRoutes } from "react-router-dom";
 import { APP_VERSION, COMPANY_NAME, COPYRIGHT_YEAR } from "../version";
 
 export function ConsoleLayout() {

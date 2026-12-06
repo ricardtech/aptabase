@@ -5,6 +5,7 @@ import { AnalyticsPage } from './features/appwrite/AnalyticsPage';
 import { ActivityPage } from './features/appwrite/ActivityPage';
 import { UsagePage } from './features/appwrite/UsagePage';
 import { MonitorsPage } from './features/appwrite/MonitorsPage';
+import { AuthPage } from './features/auth/AuthPage';
 
 const router = createBrowserRouter([
   {
@@ -33,9 +34,13 @@ const router = createBrowserRouter([
       },
     ],
   },
+  {
+    path: '/auth',
+    element: <AuthPage />,
+  },
 ]);
 
 export function Router() {
-  return <RouterProvider router={router} />;
+  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
 }
 export default router;

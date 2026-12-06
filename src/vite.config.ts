@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [react(), mkcert()],
   define: {
     "import.meta.env.APP_VERSION": JSON.stringify(pkg.version),
+    "process.env.REACT_APP_VERSION": JSON.stringify(pkg.version),
   },
   publicDir: "webapp/public",
   build: {
@@ -30,7 +31,7 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 3000,
     headers: {
-      "Content-Security-Policy": `default-src 'self' 'unsafe-inline'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://client.crisp.chat; script-src 'self' 'unsafe-inline' https://client.crisp.chat; font-src 'self' https://client.crisp.chat; connect-src https://raw.githubusercontent.com wss://client.relay.crisp.chat https://client.crisp.chat wss://localhost:3000 https://localhost:3000`,
+      "Content-Security-Policy": `default-src 'self' 'unsafe-inline'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://client.crisp.chat; script-src 'self' 'unsafe-inline' https://client.crisp.chat https://static.cloudflareinsights.com; font-src 'self' https://client.crisp.chat; connect-src https://raw.githubusercontent.com wss://client.relay.crisp.chat https://client.crisp.chat wss://localhost:3000 https://localhost:3000`,
     },
     proxy: {
       "/uploads": {
