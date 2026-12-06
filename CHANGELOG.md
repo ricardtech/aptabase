@@ -1,8 +1,36 @@
-# Registro de Alterações (Changelog)
+Nas metricas do código você esta colocando o backend também né isso?# Registro de Alterações (Changelog)
 
 Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e este projeto segue o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+---
+
+## [v3.0.0] - 06/12/2026
+
+### 🚀 Novas Funcionalidades (Appwrite Analytics + Banda Real)
+- **Medição real de banda na API (Backend C# + PostgreSQL)**:
+  - Nova migration [`0021_AddAppBandwidthHourly.cs`](src/Data/Migrations/0021_AddAppBandwidthHourly.cs) criando a tabela leve `app_bandwidth_hourly` (agregado por `app_id` e hora UTC).
+  - Novo `BandwidthMiddleware`, `BandwidthTracker` (acumulação em memória via `Interlocked` sem impacto na latência) e `BandwidthFlushService` (persistência em lote a cada 30s) em [`BandwidthTracker.cs`](src/Features/Stats/BandwidthTracker.cs).
+  - Novo endpoint autorizado [`GET /api/_stats/bandwidth`](src/Features/Stats/BandwidthController.cs) retornando `totalInboundBytes`, `totalOutboundBytes`, `totalRequests`, série temporal horária e `topApps`.
+- **Visão Global Unificada no `Início` (`/`)**:
+  - `useCurrentApp()` em `AppsProvider.tsx` retorna `undefined` em `/`, evitando selecionar o primeiro aplicativo automaticamente.
+  - `AppSelector` exibe **"Todos os Aplicativos"** quando está em `/` e adiciona a opção no topo do dropdown para voltar à visão global, além do botão **`+ Adicionar app`** com modal no rodapé do menu.
+  - `AnalyticsPage.tsx` consolida em paralelo Banda Total (API), Requisições/Eventos, Usuários diários, Sessões, Sessões ao vivo, gráfico alternável (**Banda: Entrada vs Saída** / **Atividade: Sessões vs Eventos**), **Principais consumidores (Banda)** clicáveis e **Top países (Global)**.
+- **Análise Adaptativa por Tipo de Aplicação (APK/Mobile vs Web/Sites)**:
+  - Novo componente [`AppAnalyticsPanels.tsx`](src/webapp/features/appwrite/AppAnalyticsPanels.tsx) separando o perfil **APK / Mobile (`android`)** (`Instalações & Versões do APK`, `Eventos & Telas do App`, `Consumo de Banda na API`, `Tecnologia`, `Localizações` + widgets de Streaming `SportsWidget` e `VodMediaWidget`) do perfil **Web / Sites (`web`)** (`Fontes de tráfego`, `Páginas & Eventos Web`, `Consumo de Banda na API`, `Tecnologia`, `Localizações`).
+- **Script Tag Web Analytics Aprimorado**:
+  - [`WebInstallGuide.tsx`](src/webapp/features/apps/WebInstallGuide.tsx) atualizado para enviar automaticamente `page_view`, `page_exit` (com `keepalive: true` e header `App-Key`), `Referrer`, `Página`, `Hostname`, `Título`, `Resolução`, parâmetros UTM (`Origem`, `Meio`, `Campanha`) e expor `window.aptabaseTrack(nome, props)`.
+
+### 🐛 Correções Críticas
+- **Rotas do menu lateral restauradas (`router.tsx`)**: restauradas todas as rotas escopadas por aplicativo (`/:id`, `/:id/analytics`, `/:id/activity`, `/:id/usage`, `/:id/monitors`, `/:id/live`, `/:id/live/:sessionId`, `/:id/sessions`, `/:id/funnels`, `/:id/errors`, `/:id/instructions`, `/:id/export`, `/:id/settings`, `/billing`), além do `<Toaster />` e fallback `*` → `/`.
+- **Ícones dos frameworks em `Instruções`**: baixados e servidos localmente os 18 SVGs em `src/webapp/public/tools/` (`frameworks.ts` atualizado para `/tools/*.svg`), eliminando ícones quebrados de URLs externas.
+- **Erro `The AppId field is required.` na Visão Global**: corrigido `enabled: !!appId` em `useTopEventPropsQuery` e `useTopEventsQuery` (`useAnalyticsQueries.ts`) para não disparar consultas sem `appId` na rota `/`.
+- **Limpeza do Painel**: removido o bloco redundante `Aplicativos` da `AnalyticsPage.tsx` e o botão `Criar gráfico personalizado` de `DashboardPage.tsx`.
+- **Proxy local do Vite (`vite.config.ts`)**: porta padrão ajustada para `http://localhost:5261` (configurável via `VITE_API_TARGET`).
+
+### 📊 Métricas de Código
+- **Total**: **29.397 linhas** de código em **356 arquivos-fonte** (`131` `.cs` · `184` `.tsx` · `37` `.ts` · `4` `.css`).
 
 ---
 

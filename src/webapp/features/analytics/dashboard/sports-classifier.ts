@@ -128,3 +128,79 @@ export function extractChampionship(val: string): string | null {
   }
   return null;
 }
+
+const STREAMING_APP_KEYWORDS = [
+  "play max",
+  "playmax",
+  "max vision",
+  "maxvision",
+  "youtivi",
+  "ibo",
+  "iptv",
+  "player",
+];
+
+const STREAMING_PROP_KEYS = new Set([
+  "campeonato",
+  "partida",
+  "confronto",
+  "vôlei",
+  "volei",
+  "superliga",
+  "canal transmissão",
+  "canal transmissao",
+  "nome do canal",
+  "📺 canal",
+  "🏆 campeonato",
+  "🏐 vôlei",
+  "🎬 filme",
+  "🍿 série",
+  "filme",
+  "série",
+  "serie",
+  "título do filme",
+  "título da série",
+  "nome do filme",
+  "nome da série",
+]);
+
+const STREAMING_EVENT_KEYWORDS = [
+  "reprodução tv",
+  "reproducao tv",
+  "reprodução filme",
+  "reproducao filme",
+  "reprodução episódio",
+  "reproducao episodio",
+  "reproduzir canal",
+  "assistir jogo",
+  "assistir canal",
+  "stream_start",
+  "play_media",
+  "vod_play",
+  "player_play",
+];
+
+/**
+ * Detecta se o aplicativo possui telemetria ou perfil de mídia/streaming
+ * (canais, filmes, séries e transmissões esportivas).
+ */
+export function hasStreamingTelemetry(
+  appName: string | undefined,
+  propsList?: { stringKey?: string | null }[],
+  eventsList?: { name?: string | null }[],
+): boolean {
+  const normalizedAppName = (appName || "").toLowerCase();
+  if (STREAMING_APP_KEYWORDS.some((kw) => normalizedAppName.includes(kw))) {
+    return true;
+  }
+
+  const hasProps = (propsList || []).some((row) =>
+    STREAMING_PROP_KEYS.has((row.stringKey || "").toLowerCase().trim()),
+  );
+  if (hasProps) return true;
+
+  return (eventsList || []).some((ev) => {
+    const name = (ev.name || "").toLowerCase().trim();
+    return STREAMING_EVENT_KEYWORDS.some((kw) => name.includes(kw));
+  });
+}

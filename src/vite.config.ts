@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { defineConfig } from "vite";
 const pkg = require("./package.json");
+const apiProxyTarget = process.env.VITE_API_TARGET || "http://localhost:5261";
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -34,17 +35,17 @@ export default defineConfig({
     },
     proxy: {
       "/uploads": {
-        target: "http://localhost:5251",
+        target: apiProxyTarget,
         changeOrigin: true,
         secure: false,
       },
       "/api": {
-        target: "http://localhost:5251",
+        target: apiProxyTarget,
         changeOrigin: true,
         secure: false,
       },
       "/webhook": {
-        target: "http://localhost:5251",
+        target: apiProxyTarget,
         changeOrigin: true,
         secure: false,
       },

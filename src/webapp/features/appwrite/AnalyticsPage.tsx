@@ -1,8 +1,16 @@
-import { useState } from 'react';
-import { Calendar, ChevronDown, Eye, ArrowUpRight, Plus, X } from 'lucide-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { Calendar, ChevronDown, Eye, ArrowUpRight } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
 import { useApps, useCurrentApp } from '@features/apps';
-import { formatCompact, formatCountry, formatDuration } from './format';
+import { getAppCategory } from '@features/apps/app-categories';
+import { LazyLoad } from '@components/LazyLoad';
+import { useTopEventPropsQuery, useTopEventsQuery } from '../analytics/useAnalyticsQueries';
+import { SportsWidget } from '../analytics/dashboard/SportsWidget';
+import { VodMediaWidget } from '../analytics/dashboard/VodMediaWidget';
+import { hasStreamingTelemetry } from '../analytics/dashboard/sports-classifier';
+import { AppAnalyticsPanels, type BandwidthSummary } from './AppAnalyticsPanels';
+import { formatBytes, formatCompact, formatCountry, formatDuration } from './format';
 
 /* ------------------------------------------------------------------ */
 /* Tipos da API (o backend serializa em camelCase)                     */
@@ -92,162 +100,328 @@ function delta(current: number, previous?: number): { label: string; positive: b
 /* Página                                                              */
 /* ------------------------------------------------------------------ */
 
+function readMetricRow(row?: KeyMetricsRow | null) {
+  return {
+    dailyUsers: Number(row?.dailyUsers ?? row?.DailyUsers ?? 0),
+    sessions: Number(row?.sessions ?? row?.Sessions ?? 0),
+    events: Number(row?.events ?? row?.Events ?? 0),
+    durationSeconds: Number(row?.durationSeconds ?? row?.DurationSeconds ?? 0),
+  };
+}
+
+function buildStatsQuery(appId: string, params: { startDate?: string; endDate?: string }) {
+  const q = new URLSearchParams();
+  q.set('appId', appId);
+  if (params.startDate) q.set('startDate', params.startDate);
+  if (params.endDate) q.set('endDate', params.endDate);
+  return q.toString();
+}
+
 export function AnalyticsPage() {
+  const { apps } = useApps();
   const currentApp = useCurrentApp();
-  const { apps, createApp } = useApps();
-  const queryClient = useQueryClient();
+  const routeParams = useParams();
+  const isGlobalView = !routeParams.id && !routeParams.appId;
 
   const [period, setPeriod] = useState<Period>('24h');
-  const [showCreate, setShowCreate] = useState(false);
-  const [newAppName, setNewAppName] = useState('');
-  const [creating, setCreating] = useState(false);
+  const [chartTab, setChartTab] = useState<'bandwidth' | 'activity'>('bandwidth');
+
+  const { data: sportsPropsList } = useTopEventPropsQuery(currentApp?.id ?? '');
+  const { data: topEventsList } = useTopEventsQuery(currentApp?.id ?? '');
+
+  const showStreamingWidgets = useMemo(
+    () => !!currentApp?.id && hasStreamingTelemetry(currentApp.name, sportsPropsList, topEventsList),
+    [currentApp?.id, currentApp?.name, sportsPropsList, topEventsList],
+  );
 
   const params = buildPeriodParams(period);
-  const query = new URLSearchParams();
-  if (currentApp?.id) query.set('appId', currentApp.id);
-  if (params.startDate) query.set('startDate', params.startDate);
-  if (params.endDate) query.set('endDate', params.endDate);
-  const baseQuery = query.toString();
+  const targetAppIds = useMemo(
+    () => (currentApp?.id ? [currentApp.id] : isGlobalView ? apps.map((a) => a.id) : []),
+    [currentApp?.id, isGlobalView, apps],
+  );
 
-  const { data: keyMetrics, isLoading: loadingMetrics } = useQuery<KeyMetrics | null>({
-    queryKey: ['key-metrics', currentApp?.id, period],
+  const { data: aggregatedMetrics, isLoading: loadingMetrics } = useQuery({
+    queryKey: ['key-metrics-unified', targetAppIds, period],
     queryFn: async () => {
-      const response = await fetch(`/api/_stats/metrics?${baseQuery}`);
+      const results = await Promise.all(
+        targetAppIds.map(async (id) => {
+          const qs = buildStatsQuery(id, params);
+          const response = await fetch(`/api/_stats/metrics?${qs}`);
+          if (!response.ok) return { id, data: null as KeyMetrics | null };
+          return { id, data: (await response.json()) as KeyMetrics };
+        }),
+      );
+
+      let dailyUsers = 0;
+      let sessions = 0;
+      let events = 0;
+      let weightedDuration = 0;
+      let prevDailyUsers = 0;
+      let prevSessions = 0;
+      let prevEvents = 0;
+      let prevWeightedDuration = 0;
+      let hasPrevious = false;
+
+      const perApp: { id: string; events: number; sessions: number; dailyUsers: number }[] = [];
+
+      for (const item of results) {
+        const cur = readMetricRow(item.data?.current);
+        dailyUsers += cur.dailyUsers;
+        sessions += cur.sessions;
+        events += cur.events;
+        weightedDuration += cur.durationSeconds * Math.max(cur.sessions, 1);
+
+        if (cur.events > 0 || cur.sessions > 0 || cur.dailyUsers > 0) {
+          perApp.push({
+            id: item.id,
+            events: cur.events,
+            sessions: cur.sessions,
+            dailyUsers: cur.dailyUsers,
+          });
+        }
+
+        if (item.data?.previous) {
+          hasPrevious = true;
+          const prev = readMetricRow(item.data.previous);
+          prevDailyUsers += prev.dailyUsers;
+          prevSessions += prev.sessions;
+          prevEvents += prev.events;
+          prevWeightedDuration += prev.durationSeconds * Math.max(prev.sessions, 1);
+        }
+      }
+
+      const totalWeight = results.reduce((acc, item) => {
+        const cur = readMetricRow(item.data?.current);
+        return acc + (cur.sessions > 0 ? cur.sessions : cur.events > 0 ? 1 : 0);
+      }, 0);
+      const prevWeight = results.reduce((acc, item) => {
+        const prev = readMetricRow(item.data?.previous);
+        return acc + (prev.sessions > 0 ? prev.sessions : prev.events > 0 ? 1 : 0);
+      }, 0);
+
+      return {
+        current: {
+          dailyUsers,
+          sessions,
+          events,
+          durationSeconds: totalWeight > 0 ? weightedDuration / totalWeight : 0,
+        },
+        previous: hasPrevious
+          ? {
+              dailyUsers: prevDailyUsers,
+              sessions: prevSessions,
+              events: prevEvents,
+              durationSeconds: prevWeight > 0 ? prevWeightedDuration / prevWeight : 0,
+            }
+          : undefined,
+        perApp: perApp.sort((a, b) => b.events - a.events),
+      };
+    },
+    enabled: targetAppIds.length > 0,
+  });
+
+  const { data: periodic, isLoading: loadingPeriodic } = useQuery<
+    { period: string; users: number; sessions: number; events: number }[]
+  >({
+    queryKey: ['periodic-unified', targetAppIds, period],
+    queryFn: async () => {
+      const merged = new Map<string, { period: string; users: number; sessions: number; events: number }>();
+      const allLists = await Promise.all(
+        targetAppIds.map(async (id) => {
+          const qs = buildStatsQuery(id, params);
+          const response = await fetch(`/api/_stats/periodic?${qs}&granularity=${params.granularity}`);
+          if (!response.ok) return [] as PeriodicRow[];
+          const rows = await response.json();
+          return Array.isArray(rows) ? (rows as PeriodicRow[]) : [];
+        }),
+      );
+
+      for (const rows of allLists) {
+        for (const row of rows) {
+          const existing = merged.get(row.period) ?? { period: row.period, users: 0, sessions: 0, events: 0 };
+          existing.users += Number(row.users ?? row.Users ?? 0);
+          existing.sessions += Number(row.sessions ?? row.Sessions ?? 0);
+          existing.events += Number(row.events ?? row.Events ?? 0);
+          merged.set(row.period, existing);
+        }
+      }
+
+      return Array.from(merged.values()).sort(
+        (a, b) => new Date(a.period).getTime() - new Date(b.period).getTime(),
+      );
+    },
+    enabled: targetAppIds.length > 0,
+  });
+
+  const { data: topCountries } = useQuery<{ name: string; value: number }[]>({
+    queryKey: ['top-countries-unified', targetAppIds, period],
+    queryFn: async () => {
+      const merged = new Map<string, number>();
+      const allLists = await Promise.all(
+        targetAppIds.map(async (id) => {
+          const qs = buildStatsQuery(id, params);
+          const response = await fetch(`/api/_stats/top-countries?${qs}`);
+          if (!response.ok) return [] as TopItem[];
+          const rows = await response.json();
+          return Array.isArray(rows) ? (rows as TopItem[]) : [];
+        }),
+      );
+
+      for (const rows of allLists) {
+        for (const item of rows) {
+          const name = String(item.name ?? item.Name ?? '—');
+          const value = Number(item.value ?? item.Value ?? 0);
+          merged.set(name, (merged.get(name) ?? 0) + value);
+        }
+      }
+
+      return Array.from(merged.entries())
+        .map(([name, value]) => ({ name, value }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 6);
+    },
+    enabled: targetAppIds.length > 0,
+  });
+
+  const { data: liveSessionsCount } = useQuery<number>({
+    queryKey: ['live-sessions-count-unified', targetAppIds],
+    queryFn: async () => {
+      const counts = await Promise.all(
+        targetAppIds.map(async (id) => {
+          const response = await fetch(`/api/_stats/live-sessions?appId=${id}`);
+          if (!response.ok) return 0;
+          const rows = await response.json();
+          return Array.isArray(rows) ? rows.length : 0;
+        }),
+      );
+      return counts.reduce((sum, n) => sum + n, 0);
+    },
+    enabled: targetAppIds.length > 0,
+  });
+
+  const { data: bandwidth } = useQuery<BandwidthSummary | null>({
+    queryKey: ['bandwidth-summary', currentApp?.id ?? 'global', period],
+    queryFn: async () => {
+      const q = new URLSearchParams();
+      if (currentApp?.id) q.set('appId', currentApp.id);
+      if (params.startDate) q.set('startDate', params.startDate);
+      if (params.endDate) q.set('endDate', params.endDate);
+      const response = await fetch(`/api/_stats/bandwidth?${q.toString()}`);
       if (!response.ok) return null;
       return response.json();
     },
-    enabled: !!currentApp?.id,
+    enabled: isGlobalView || !!currentApp?.id,
   });
 
-  const { data: periodic, isLoading: loadingPeriodic } = useQuery<PeriodicRow[]>({
-    queryKey: ['periodic', currentApp?.id, period],
-    queryFn: async () => {
-      const response = await fetch(`/api/_stats/periodic?${baseQuery}&granularity=${params.granularity}`);
-      if (!response.ok) return [];
-      const rows = await response.json();
-      return Array.isArray(rows) ? rows : [];
-    },
-    enabled: !!currentApp?.id,
-  });
-
-  const { data: topCountries } = useQuery<TopItem[]>({
-    queryKey: ['top-countries', currentApp?.id, period],
-    queryFn: async () => {
-      const response = await fetch(`/api/_stats/top-countries?${baseQuery}`);
-      if (!response.ok) return [];
-      const rows = await response.json();
-      return Array.isArray(rows) ? rows : [];
-    },
-    enabled: !!currentApp?.id,
-  });
-
-  const { data: liveSessions } = useQuery<unknown[]>({
-    queryKey: ['live-sessions-count', currentApp?.id],
-    queryFn: async () => {
-      if (!currentApp?.id) return [];
-      const response = await fetch(`/api/_stats/live-sessions?appId=${currentApp.id}`);
-      if (!response.ok) return [];
-      const rows = await response.json();
-      return Array.isArray(rows) ? rows : [];
-    },
-    enabled: !!currentApp?.id,
-  });
-
-  if (!currentApp?.id) {
+  if (!isGlobalView && !currentApp?.id) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-[#9ca3af]">Selecione um aplicativo para ver o painel.</p>
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <p className="text-[#9ca3af]">Aplicativo não encontrado.</p>
       </div>
     );
   }
 
-  const current = keyMetrics?.current ?? {};
-  const previous = keyMetrics?.previous ?? undefined;
-
-  const metrics = {
-    dailyUsers: Number(current.dailyUsers ?? current.DailyUsers ?? 0),
-    sessions: Number(current.sessions ?? current.Sessions ?? 0),
-    events: Number(current.events ?? current.Events ?? 0),
-    durationSeconds: Number(current.durationSeconds ?? current.DurationSeconds ?? 0),
+  const metrics = aggregatedMetrics?.current ?? {
+    dailyUsers: 0,
+    sessions: 0,
+    events: 0,
+    durationSeconds: 0,
   };
+  const previousMetrics = aggregatedMetrics?.previous;
+  const series = periodic ?? [];
+  const countries = topCountries ?? [];
+  const maxCountryValue = countries.reduce((max, item) => Math.max(max, item.value), 0) || 1;
+  const topApps = (aggregatedMetrics?.perApp ?? [])
+    .map((item) => ({
+      ...item,
+      app: apps.find((a) => a.id === item.id),
+    }))
+    .filter((item): item is typeof item & { app: NonNullable<typeof item.app> } => !!item.app)
+    .slice(0, 6);
+  const maxAppEvents = topApps.reduce((max, item) => Math.max(max, item.events), 0) || 1;
 
-  const previousMetrics = previous
-    ? {
-        dailyUsers: Number(previous.dailyUsers ?? previous.DailyUsers ?? 0),
-        sessions: Number(previous.sessions ?? previous.Sessions ?? 0),
-        events: Number(previous.events ?? previous.Events ?? 0),
-        durationSeconds: Number(previous.durationSeconds ?? previous.DurationSeconds ?? 0),
-      }
-    : undefined;
-
-  const series = (periodic ?? []).map((row) => ({
+  const isMobileApp = currentApp ? getAppCategory(currentApp) === 'android' : false;
+  const totalBandwidthBytes = (bandwidth?.totalInboundBytes ?? 0) + (bandwidth?.totalOutboundBytes ?? 0);
+  const topBandwidthApps = (bandwidth?.topApps ?? []).slice(0, 6);
+  const maxBandwidthBytes = topBandwidthApps.reduce(
+    (max, item) => Math.max(max, item.inboundBytes + item.outboundBytes),
+    0,
+  ) || 1;
+  const bandwidthSeries = (bandwidth?.series ?? []).map((row) => ({
     period: row.period,
-    users: Number(row.users ?? row.Users ?? 0),
-    sessions: Number(row.sessions ?? row.Sessions ?? 0),
-    events: Number(row.events ?? row.Events ?? 0),
+    users: row.requestsCount,
+    sessions: row.inboundBytes,
+    events: row.outboundBytes,
   }));
 
-  const countries = (topCountries ?? [])
-    .map((item) => ({
-      name: String(item.name ?? item.Name ?? '—'),
-      value: Number(item.value ?? item.Value ?? 0),
-    }))
-    .slice(0, 6);
-
-  const maxCountryValue = countries.reduce((max, item) => Math.max(max, item.value), 0) || 1;
-
-  const handleCreateApp = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const name = newAppName.trim();
-    if (!name || creating) return;
-
-    setCreating(true);
-    try {
-      await createApp(name);
-      await queryClient.invalidateQueries({ queryKey: ['apps'] });
-      setNewAppName('');
-      setShowCreate(false);
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const kpis = [
-    {
-      label: 'Usuários diários',
-      value: formatCompact(metrics.dailyUsers),
-      change: delta(metrics.dailyUsers, previousMetrics?.dailyUsers),
-    },
-    {
-      label: 'Sessões',
-      value: formatCompact(metrics.sessions),
-      change: delta(metrics.sessions, previousMetrics?.sessions),
-    },
-    {
-      label: 'Eventos',
-      value: formatCompact(metrics.events),
-      change: delta(metrics.events, previousMetrics?.events),
-    },
-    {
-      label: 'Duração média',
-      value: formatDuration(metrics.durationSeconds),
-      change: delta(metrics.durationSeconds, previousMetrics?.durationSeconds),
-    },
-    {
-      label: 'Sessões ao vivo',
-      value: formatCompact(liveSessions?.length ?? 0),
-      change: { label: 'agora', positive: null as boolean | null },
-    },
-  ];
+  const kpis = isGlobalView
+    ? [
+        {
+          label: 'Banda Total (API)',
+          value: formatBytes(totalBandwidthBytes),
+          change: { label: `${formatCompact(bandwidth?.totalRequests ?? 0)} reqs`, positive: null as boolean | null },
+        },
+        {
+          label: 'Requisições / Eventos',
+          value: formatCompact(metrics.events),
+          change: delta(metrics.events, previousMetrics?.events),
+        },
+        {
+          label: 'Usuários diários',
+          value: formatCompact(metrics.dailyUsers),
+          change: delta(metrics.dailyUsers, previousMetrics?.dailyUsers),
+        },
+        {
+          label: 'Sessões',
+          value: formatCompact(metrics.sessions),
+          change: delta(metrics.sessions, previousMetrics?.sessions),
+        },
+        {
+          label: 'Sessões ao vivo',
+          value: formatCompact(liveSessionsCount ?? 0),
+          change: { label: 'agora', positive: null as boolean | null },
+        },
+      ]
+    : [
+        {
+          label: isMobileApp ? 'Usuários ativos' : 'Visitantes únicos',
+          value: formatCompact(metrics.dailyUsers),
+          change: delta(metrics.dailyUsers, previousMetrics?.dailyUsers),
+        },
+        {
+          label: isMobileApp ? 'Sessões' : 'Visitas',
+          value: formatCompact(metrics.sessions),
+          change: delta(metrics.sessions, previousMetrics?.sessions),
+        },
+        {
+          label: isMobileApp ? 'Eventos' : 'Pageviews / Eventos',
+          value: formatCompact(metrics.events),
+          change: delta(metrics.events, previousMetrics?.events),
+        },
+        {
+          label: isMobileApp ? 'Duração da sessão' : 'Duração da visita',
+          value: formatDuration(metrics.durationSeconds),
+          change: delta(metrics.durationSeconds, previousMetrics?.durationSeconds),
+        },
+        {
+          label: 'Sessões ao vivo',
+          value: formatCompact(liveSessionsCount ?? 0),
+          change: { label: 'agora', positive: null as boolean | null },
+        },
+      ];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Cabeçalho */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Visão geral</h1>
+          <h1 className="text-2xl font-bold text-white tracking-tight">
+            {isGlobalView ? 'Visão geral unificada' : 'Visão geral'}
+          </h1>
           <p className="text-sm text-[#9ca3af] mt-1">
-            Telemetria e engajamento de {currentApp.name}.
+            {isGlobalView
+              ? `Consolidação em tempo real de ${apps.length} aplicativo${apps.length === 1 ? '' : 's'} e serviços.`
+              : `Telemetria e engajamento de ${currentApp?.name}.`}
           </p>
         </div>
 
@@ -305,20 +479,48 @@ export function AnalyticsPage() {
       <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] grid grid-cols-1 lg:grid-cols-3">
         <div className="lg:col-span-2 p-4 sm:p-6 border-b lg:border-b-0 lg:border-r border-[#1b1e29]">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 className="text-sm font-semibold text-white">Atividade ao longo do tempo</h2>
+            <div className="flex items-center space-x-3">
+              <h2 className="text-sm font-semibold text-white">
+                {isGlobalView && chartTab === 'bandwidth' ? 'Banda ao longo do tempo' : 'Atividade ao longo do tempo'}
+              </h2>
+              {isGlobalView && (
+                <div className="flex items-center space-x-1 bg-[#151721] rounded-lg p-0.5 text-[11px]">
+                  {(['bandwidth', 'activity'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setChartTab(tab)}
+                      className={`px-2 py-0.5 rounded-md transition ${
+                        chartTab === tab ? 'bg-[#232736] text-white font-medium' : 'text-[#9ca3af] hover:text-white'
+                      }`}
+                    >
+                      {tab === 'bandwidth' ? 'Banda' : 'Atividade'}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="flex items-center space-x-4 text-[11px] text-[#9ca3af]">
               <span className="flex items-center space-x-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#4ade80]" />
-                <span>Sessões</span>
+                <span>{isGlobalView && chartTab === 'bandwidth' ? 'Entrada' : 'Sessões'}</span>
               </span>
               <span className="flex items-center space-x-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#f02e65]" />
-                <span>Eventos</span>
+                <span>{isGlobalView && chartTab === 'bandwidth' ? 'Saída' : 'Eventos'}</span>
               </span>
             </div>
           </div>
 
-          {loadingPeriodic ? (
+          {isGlobalView && chartTab === 'bandwidth' ? (
+            bandwidthSeries.length === 0 ? (
+              <div className="h-48 sm:h-64 flex items-center justify-center px-4 text-center text-xs text-[#6b7280]">
+                Aguardando tráfego de API para exibir o consumo de banda por hora.
+              </div>
+            ) : (
+              <ActivityChart data={bandwidthSeries} period={period} formatValue={formatBytes} />
+            )
+          ) : loadingPeriodic ? (
             <div className="h-48 sm:h-64 flex items-center justify-center text-xs text-[#6b7280]">
               Carregando série temporal...
             </div>
@@ -331,115 +533,181 @@ export function AnalyticsPage() {
           )}
 
           <p className="mt-3 text-[11px] text-[#6b7280]">
-            Dados agregados a partir dos eventos recebidos neste aplicativo.
+            {isGlobalView
+              ? 'Dados consolidados em tempo real de todos os aplicativos e requisições da API.'
+              : 'Dados agregados a partir dos eventos recebidos neste aplicativo.'}
           </p>
         </div>
 
         <div className="p-4 sm:p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-white">Top países</h2>
-            <a href="/usage" className="text-[11px] font-medium text-[#f02e65] hover:text-[#ff527b]">
-              Ver tudo
-            </a>
-          </div>
+          {isGlobalView ? (
+            <>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm font-semibold text-white">
+                  {topBandwidthApps.length > 0 ? 'Principais consumidores (Banda)' : 'Consumo por aplicativo'}
+                </h2>
+                <span className="text-[11px] text-[#6b7280]">
+                  {topBandwidthApps.length > 0 ? 'Entrada + Saída' : 'Eventos'}
+                </span>
+              </div>
 
-          {countries.length === 0 ? (
-            <p className="text-xs text-[#6b7280]">Sem dados de localização no período.</p>
+              {topBandwidthApps.length > 0 ? (
+                <ul className="space-y-2">
+                  {topBandwidthApps.map((item) => {
+                    const total = item.inboundBytes + item.outboundBytes;
+                    return (
+                      <li key={item.appId}>
+                        <Link
+                          to={`/${item.appId}/`}
+                          className="flex items-center justify-between bg-[#151721] hover:bg-[#1a1d2a] rounded-lg px-3 py-2 transition"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-xs text-white truncate">{item.appName}</span>
+                            <span
+                              className="block h-1 rounded-full bg-[#f02e65]/70 mt-1.5"
+                              style={{ width: `${Math.max(6, (total / maxBandwidthBytes) * 100)}%` }}
+                            />
+                          </div>
+                          <span className="text-[11px] text-[#9ca3af] ml-3 shrink-0">
+                            {formatBytes(total)}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : topApps.length === 0 ? (
+                <p className="text-xs text-[#6b7280]">Nenhum evento registrado no período.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {topApps.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        to={`/${item.id}/`}
+                        className="flex items-center justify-between bg-[#151721] hover:bg-[#1a1d2a] rounded-lg px-3 py-2 transition"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="block text-xs text-white truncate">{item.app.name}</span>
+                          <span
+                            className="block h-1 rounded-full bg-[#f02e65]/70 mt-1.5"
+                            style={{ width: `${Math.max(6, (item.events / maxAppEvents) * 100)}%` }}
+                          />
+                        </div>
+                        <span className="text-[11px] text-[#9ca3af] ml-3 shrink-0">
+                          {formatCompact(item.events)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           ) : (
-            <ul className="space-y-2">
-              {countries.map((country) => (
-                <li
-                  key={country.name}
-                  className="flex items-center justify-between bg-[#151721] rounded-lg px-3 py-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-xs text-white truncate">{formatCountry(country.name)}</span>
-                    <span className="block h-1 rounded-full bg-[#f02e65]/60 mt-1.5" style={{ width: `${Math.max(6, (country.value / maxCountryValue) * 100)}%` }} />
-                  </div>
-                  <span className="text-[11px] text-[#9ca3af] ml-3 shrink-0">
-                    {formatCompact(country.value)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm font-semibold text-white">Top países</h2>
+                {currentApp?.id && (
+                  <Link
+                    to={`/${currentApp.id}/usage`}
+                    className="text-[11px] font-medium text-[#f02e65] hover:text-[#ff527b]"
+                  >
+                    Ver tudo
+                  </Link>
+                )}
+              </div>
+
+              {countries.length === 0 ? (
+                <p className="text-xs text-[#6b7280]">Sem dados de localização no período.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {countries.map((country) => (
+                    <li
+                      key={country.name}
+                      className="flex items-center justify-between bg-[#151721] rounded-lg px-3 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-xs text-white truncate">{formatCountry(country.name)}</span>
+                        <span
+                          className="block h-1 rounded-full bg-[#f02e65]/60 mt-1.5"
+                          style={{ width: `${Math.max(6, (country.value / maxCountryValue) * 100)}%` }}
+                        />
+                      </div>
+                      <span className="text-[11px] text-[#9ca3af] ml-3 shrink-0">
+                        {formatCompact(country.value)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </div>
       </div>
 
-      {/* Aplicativos */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">Aplicativos</h2>
-          <button
-            type="button"
-            onClick={() => setShowCreate((open) => !open)}
-            className="flex items-center space-x-1.5 bg-[#f02e65] hover:bg-[#d81b52] text-white text-xs font-semibold px-3 py-2 rounded-lg transition"
-          >
-            {showCreate ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-            <span>{showCreate ? 'Cancelar' : 'Adicionar app'}</span>
-          </button>
-        </div>
-
-        {showCreate && (
-          <form
-            onSubmit={handleCreateApp}
-            className="flex flex-col sm:flex-row gap-2 bg-[#0c0e15] border border-[#1b1e29] rounded-xl p-3"
-          >
-            <input
-              type="text"
-              value={newAppName}
-              onChange={(e) => setNewAppName(e.target.value)}
-              placeholder="Nome do novo aplicativo"
-              aria-label="Nome do novo aplicativo"
-              className="flex-1 h-10 rounded-md border border-[#232736] bg-[#08090e] px-3 text-sm text-white placeholder:text-[#6b7280] focus:outline-none focus:border-[#f02e65]"
-            />
-            <button
-              type="submit"
-              disabled={creating || newAppName.trim().length === 0}
-              className="h-10 px-4 rounded-md bg-[#f02e65] text-white text-sm font-semibold hover:bg-[#d81b52] disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {creating ? 'Criando...' : 'Criar aplicativo'}
-            </button>
-          </form>
-        )}
-
-        {apps.length === 0 ? (
-          <p className="text-sm text-[#9ca3af]">Nenhum aplicativo encontrado.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-            {apps.map((app) => (
-              <a
-                key={app.id}
-                href={`/${app.id}`}
-                className="bg-[#0c0e15] p-4 sm:p-5 rounded-xl border border-[#1b1e29] flex items-center justify-between gap-3 hover:border-[#f02e65]/40 transition"
+      {/* Top países consolidado na Visão Global */}
+      {isGlobalView && countries.length > 0 && (
+        <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-4 sm:p-6">
+          <h2 className="text-sm font-semibold text-white mb-4">Top países (Global)</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {countries.map((country) => (
+              <div
+                key={country.name}
+                className="flex items-center justify-between bg-[#151721] rounded-lg px-3 py-2"
               >
-                <div className="flex items-center space-x-3 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-[#1f2433] flex items-center justify-center font-bold text-[#f02e65] shrink-0">
-                    {app.name.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-white truncate">{app.name}</h3>
-                    <span className="text-xs text-[#9ca3af] truncate block">{app.appKey}</span>
-                  </div>
+                <div className="min-w-0 flex-1">
+                  <span className="block text-xs text-white truncate">{formatCountry(country.name)}</span>
+                  <span
+                    className="block h-1 rounded-full bg-[#f02e65]/60 mt-1.5"
+                    style={{ width: `${Math.max(6, (country.value / maxCountryValue) * 100)}%` }}
+                  />
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-[#6b7280] shrink-0" />
-              </a>
+                <span className="text-[11px] text-[#9ca3af] ml-3 shrink-0">
+                  {formatCompact(country.value)}
+                </span>
+              </div>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Painéis detalhados por perfil do app (Mobile/APK vs Web/Site) */}
+      {!isGlobalView && currentApp && (
+        <AppAnalyticsPanels
+          app={currentApp}
+          baseQuery={buildStatsQuery(currentApp.id, params)}
+          bandwidth={bandwidth}
+        />
+      )}
+
+      {/* Streaming & Esportes (apenas para aplicativos com telemetria de mídia) */}
+      {showStreamingWidgets && currentApp?.id && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+          <LazyLoad key={`sports-${currentApp.id}`}>
+            <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-4 sm:p-6">
+              <SportsWidget appId={currentApp.id} />
+            </div>
+          </LazyLoad>
+          <LazyLoad key={`vod-${currentApp.id}`}>
+            <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-4 sm:p-6">
+              <VodMediaWidget appId={currentApp.id} />
+            </div>
+          </LazyLoad>
+        </div>
+      )}
 
       {/* Ações rápidas */}
-      <div className="flex justify-end">
-        <a
-          href="/usage"
-          className="flex items-center space-x-1.5 text-xs font-medium text-[#9ca3af] hover:text-white"
-        >
-          <Eye className="w-3.5 h-3.5" />
-          <span>Ver todo o uso</span>
-          <ArrowUpRight className="w-3.5 h-3.5" />
-        </a>
-      </div>
+      {currentApp?.id && (
+        <div className="flex justify-end">
+          <Link
+            to={`/${currentApp.id}/usage`}
+            className="flex items-center space-x-1.5 text-xs font-medium text-[#9ca3af] hover:text-white"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>Ver todo o uso</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
@@ -451,9 +719,11 @@ export function AnalyticsPage() {
 function ActivityChart({
   data,
   period,
+  formatValue = formatCompact,
 }: {
   data: { period: string; users: number; sessions: number; events: number }[];
   period: Period;
+  formatValue?: (value: number) => string;
 }) {
   const width = 640;
   const height = 220;
@@ -497,7 +767,7 @@ function ActivityChart({
               strokeWidth="1"
             />
             <text x={4} y={y + 3} fill="#6b7280" fontSize="9">
-              {formatCompact(Math.round(maxValue * (1 - ratio)))}
+              {formatValue(Math.round(maxValue * (1 - ratio)))}
             </text>
           </g>
         );

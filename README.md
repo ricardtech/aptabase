@@ -6,7 +6,7 @@
   <h3 align="center">Aptabase (Tradução PT-BR - Ricard Tech)</h3>
 
   <p align="center">
-    <strong>Aptabase v2.10.0</strong> — Telemetria e Analytics para Aplicativos e Websites.
+    <strong>Aptabase v3.0.0</strong> — Telemetria e Analytics para Aplicativos e Websites.
     <br />
     Código Aberto. Focado em Privacidade. Leve e Simples.
     <br />
@@ -15,24 +15,24 @@
   </p>
 </div>
 
-# 📌 Sobre a Versão v2.10.0
+# 📌 Sobre a Versão v3.0.0
 
-Esta é a versão mais completa do Aptabase, com uma reestruturação 1:1 do frontend para espelhar o design system do Appwrite Console, totalmente em Português do Brasil, com conectividade total ao backend real.
+Esta é a versão mais completa do Aptabase, com layout inspirado no Appwrite Console em Português do Brasil, medição real de banda HTTP na API por aplicativo, Visão Global Unificada no `Início` (`/`) e `Análise` adaptativa separada para **APK/Mobile** e **Web/Sites**.
 
 ## 🛠️ Principais Mudanças
 
-- **Frontend 1:1 Appwrite Console**: Interface completa reestruturada com Topbar unificada, seletor de projeto "Ricard Tech" no topo e menu lateral Observabilidade contendo **Analytics**, **Activity**, **Usage** e **Monitors**.
-- **100% em Português do Brasil**: Todas as labels, títulos, descrições e mensagens traduzidas para PT-BR.
-- **100% Dados Reais do Backend**: Todas as páginas conectadas aos endpoints do backend .NET (`/api/_stats/*`, `/api/monitors`) - zero mock data. Lista de apps filtrando pelo banco srv01br (Play Max, CDN Proxy, Omni Gestor, etc.).
-- **Menu Lateral Preservado**: Menus originais do Aptabase mantidos (Início, Aplicativo com subitems) + 4 novos itens Observabilidade.
-- **Versionamento Semântico Corrigido**: Regra `.9` → incrementar minor e zerar patch (2.9.9 → 2.10.0, seguindo a regra de nunca usar patch .10).
+- **Medição Real de Banda na API (`BandwidthMiddleware` + PostgreSQL)**: Contabilização em memória com `Interlocked` + flush periódico para `app_bandwidth_hourly` (`0021_AddAppBandwidthHourly.cs`) e endpoint `GET /api/_stats/bandwidth` exibindo **Entrada (Inbound)**, **Saída (Outbound)** e **Principais consumidores**.
+- **Visão Global Unificada (`Início` / `/`)**: Consolida todos os aplicativos sem selecionar nenhum app automaticamente (`Todos os Aplicativos`), exibindo Banda Total, Requisições/Eventos, Usuários diários, Sessões, Sessões ao vivo, gráfico de Banda vs Atividade e Top países.
+- **Análise Adaptativa (APK/Mobile vs Web/Sites)**: Cards especializados por perfil do app (`Instalações & Versões do APK` + `Eventos & Telas` + widgets de Streaming para APKs; `Fontes de tráfego` + `Páginas & Eventos Web` + script tag completo em `WebInstallGuide.tsx` para Web).
+- **Rotas & Seletor Unificados**: Todas as rotas `/:id/*` restauradas, `+ Adicionar app` movido para o rodapé do `AppSelector` e 18 ícones locais de frameworks em `/tools/`.
+- **100% em Português do Brasil e Dados Reais**: Conectividade total ao ClickHouse e PostgreSQL sem dados simulados.
 
 ## 📦 Stack Tecnológica
 
 - **Frontend**: React 18 + Tailwind CSS v4
 - **Backend**: .NET 8 (ASP.NET Core) com ClickHouse e PostgreSQL
 - **Banco de Dados**: ClickHouse (events), PostgreSQL (metadata)
-- **Docker**: Imagem `alaxricard/aptabase:2.10.0` (estágio `final`)
+- **Docker**: Imagem `alaxricard/aptabase:3.0.0` (estágio `final`)
 
 ## 📊 Links Rápidos
 
@@ -123,7 +123,7 @@ services:
       retries: 5
 
   aptabase:
-    image: alaxricard/aptabase:2.9.2
+    image: alaxricard/aptabase:3.0.0
     restart: always
     ports:
       - "127.0.0.1:8190:8080"

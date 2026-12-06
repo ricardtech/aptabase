@@ -199,6 +199,8 @@ public partial class Program
         builder.Services.AddHostedService<AlertBackgroundService>();
         builder.Services.AddHostedService<MonitorBackgroundService>();
         builder.Services.AddSingleton<AlertSender>();
+        builder.Services.AddSingleton<Aptabase.Features.Stats.BandwidthTracker>();
+        builder.Services.AddHostedService<Aptabase.Features.Stats.BandwidthFlushService>();
 
         if (appEnv.IsBillingEnabled)
         {
@@ -272,6 +274,7 @@ public partial class Program
 
         app.MapHealthChecks("/healthz");
         app.UseMiddleware<ExceptionMiddleware>();
+        app.UseMiddleware<Aptabase.Features.Stats.BandwidthMiddleware>();
         app.UseRateLimiter();
         app.UseCors();
         app.UseAuthentication();

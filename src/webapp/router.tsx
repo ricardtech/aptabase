@@ -1,5 +1,6 @@
 import React from 'react';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import { ConsoleLayout } from './layout/ConsoleLayout';
 import { AppsProvider } from './features/apps';
 import { AnalyticsPage } from './features/appwrite/AnalyticsPage';
@@ -14,9 +15,13 @@ const router = createBrowserRouter(
     {
       path: '/',
       element: (
-        <AppsProvider>
-          <ConsoleLayout />
-        </AppsProvider>
+        <>
+          <AppsProvider>
+            <ConsoleLayout />
+          </AppsProvider>
+          <Toaster className="hidden lg:block" position="top-right" />
+          <Toaster className="block lg:hidden" position="bottom-center" />
+        </>
       ),
       children: [
         {
@@ -38,6 +43,66 @@ const router = createBrowserRouter(
         {
           path: 'monitors',
           element: <MonitorsPage />,
+        },
+        {
+          path: 'billing',
+          lazy: () => import('./features/billing/BillingPage'),
+        },
+        {
+          path: ':id',
+          lazy: () => import('./features/analytics/DashboardPage'),
+        },
+        {
+          path: ':id/analytics',
+          element: <AnalyticsPage />,
+        },
+        {
+          path: ':id/activity',
+          element: <ActivityPage />,
+        },
+        {
+          path: ':id/usage',
+          element: <UsagePage />,
+        },
+        {
+          path: ':id/monitors',
+          element: <MonitorsPage />,
+        },
+        {
+          path: ':id/live',
+          lazy: () => import('./features/analytics/LiveViewPage'),
+        },
+        {
+          path: ':id/live/:sessionId',
+          lazy: () => import('./features/analytics/LiveSessionDetailsPage'),
+        },
+        {
+          path: ':id/sessions',
+          lazy: () => import('./features/analytics/UserSessionsPage'),
+        },
+        {
+          path: ':id/funnels',
+          lazy: () => import('./features/analytics/FunnelsPage'),
+        },
+        {
+          path: ':id/errors',
+          lazy: () => import('./features/analytics/ErrorsPage'),
+        },
+        {
+          path: ':id/instructions',
+          lazy: () => import('./features/apps/InstructionsPage'),
+        },
+        {
+          path: ':id/export',
+          lazy: () => import('./features/export/ExportPage'),
+        },
+        {
+          path: ':id/settings',
+          lazy: () => import('./features/apps/SettingsPage'),
+        },
+        {
+          path: '*',
+          element: <Navigate to="/" replace />,
         },
       ],
     },

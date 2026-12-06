@@ -1144,17 +1144,48 @@ ssh -i /home/alaxricard/.ssh/id_ed25519 root@srv01br
 
 ---
 
+## 22. Arquitetura v3.0.0 — Banda Real, Visão Global Unificada e Análise Mobile vs Web
+
+A versão **v3.0.0** consolida o novo console no padrão visual **Appwrite** mantendo 100% de compatibilidade com os SDKs móveis/TV já em produção (`Play Max`, `Max Vision`, `YouTivi`, `IBO One`, `IBO Player Pro`) e ampliando a observabilidade para websites e APIs.
+
+### 22.1 Medição Real de Banda na API (`BandwidthMiddleware` + `app_bandwidth_hourly`)
+
+- **Coleta no Backend C# (`src/Features/Stats/BandwidthTracker.cs`)**:
+  - `BandwidthMiddleware` (registrado no `Program.cs` antes de `UseRateLimiter`) intercepta `/api/v0/*` (resolvendo o `app_id` via `CachedApplication` preenchido pelo `ResolveAppKeyAttribute`) e `/api/_stats/*` (via query `appId`).
+  - Mede bytes reais de **Entrada (`Inbound`)** (`ContentLength` + headers) e **Saída (`Outbound`)** via `CountingStream` pass-through sem buffering extra em memória.
+  - Acumula por `(app_id, bucket_hour)` em `ConcurrentDictionary` usando `Interlocked` (impacto próximo de zero na latência da API).
+- **Persistência em Lote (`BandwidthFlushService`)**:
+  - `BackgroundService` descarrega a cada 30s (e no graceful shutdown) via `INSERT ... ON CONFLICT (app_id, bucket_hour) DO UPDATE` para a tabela PostgreSQL `app_bandwidth_hourly` (criada pela migration [`0021_AddAppBandwidthHourly.cs`](src/Data/Migrations/0021_AddAppBandwidthHourly.cs)).
+- **Consulta Autorizada (`GET /api/_stats/bandwidth`)**:
+  - Implementada em [`BandwidthController.cs`](src/Features/Stats/BandwidthController.cs) filtrando estritamente pelos aplicativos do usuário (`owner_id = @userId OR EXISTS (SELECT 1 FROM app_shares ...)`), devolvendo `totalInboundBytes`, `totalOutboundBytes`, `totalRequests`, série horária e `topApps`.
+
+### 22.2 Visão Global Unificada (`/` — `Todos os Aplicativos`)
+
+- `useCurrentApp()` em `src/webapp/features/apps/AppsProvider.tsx` retorna `undefined` quando não há `:id` na URL (`/`), eliminando o redirecionamento implícito para o primeiro app da lista.
+- `AppSelector.tsx` exibe **"Todos os Aplicativos"** na rota `/` e posiciona **`+ Adicionar app`** no rodapé do dropdown (abrindo modal `Dialog` que cria e navega para `/${created.id}/`).
+- `AnalyticsPage.tsx` agrega em paralelo métricas de todos os aplicativos ativos e exibe **Banda Total (API)**, **Requisições / Eventos**, **Usuários diários**, **Sessões**, **Sessões ao vivo**, gráfico alternável (**Banda** vs **Atividade**), **Principais consumidores (Banda)** e **Top países (Global)**.
+
+### 22.3 Análise Adaptativa (APK/Mobile vs Web/Sites) e Script Tag
+
+- `AppAnalyticsPanels.tsx` usa `getAppCategory(app)` para adaptar a aba **Análise (`/:id/analytics`)**:
+  - **Perfil APK / Mobile (`android`)**: `Usuários ativos`, `Sessões`, `Instalações & Versões do APK`, `Eventos & Telas do App`, `Consumo de Banda na API`, `Tecnologia`, `Localizações` + widgets de streaming (`SportsWidget`, `VodMediaWidget`) quando `hasStreamingTelemetry` for verdadeiro.
+  - **Perfil Web / Sites (`web`)**: `Visitantes únicos`, `Visitas`, `Pageviews / Eventos`, `Fontes de tráfego (Canais / Origens)`, `Páginas & Eventos Web`, `Consumo de Banda na API`, `Tecnologia` e `Localizações`.
+- `WebInstallGuide.tsx` gera a `<script>` tag autohospedada enviando `page_view`, `page_exit` (`keepalive: true` + `App-Key`), `Referrer`, `Página`, `Hostname`, `Título`, `Resolução`, parâmetros UTM e `window.aptabaseTrack(nome, props)`.
+- Todos os 18 ícones de frameworks em `frameworks.ts` agora são servidos localmente a partir de `src/webapp/public/tools/*.svg`.
+
+---
+
 ## Apêndice — Métricas Reais de Código
 
-Medidas em 05/12/2026 (excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot/assets` gerados e `*.d.ts`):
+Medidas em 06/12/2026 para a **v3.0.0** (excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
-| `.cs` (servidor) | 155 | 13.333 |
-| `.tsx` (componentes React) | 177 | 13.197 |
-| `.ts` (TypeScript) | 34 | 2.283 |
+| `.cs` (servidor) | 131 | 11.099 |
+| `.tsx` (componentes React) | 184 | 15.449 |
+| `.ts` (TypeScript) | 37 | 2.574 |
 | `.css` | 4 | 275 |
-| **Total (código-fonte)** | **370** | **29.088** |
+| **Total (código-fonte)** | **356** | **29.397** |
 | `.liquid` (queries) | 23 | 592 |
 | `.sql` (migrations) | 8 | 122 |
 | `.md` (documentação) | 63 | 9.117 |

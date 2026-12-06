@@ -98,9 +98,7 @@ export function useCurrentApp() {
   const params = useParams();
   const appId = params.id || params.appId;
 
-  // Sem app na URL (ex.: logo após o login, em "/"), assume o primeiro app da
-  // lista para que o painel já abra com dados em vez de ficar em "Selecione um App".
-  if (!appId) return apps[0];
+  if (!appId) return undefined;
 
-  return apps.find((app) => app.id === appId) ?? apps[0];
+  return apps.find((app) => app.id === appId);
 }

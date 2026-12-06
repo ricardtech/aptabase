@@ -9,11 +9,13 @@ export function UpdateNotifier() {
     let isMounted = true;
 
     const checkVersion = async () => {
+      if (import.meta.env.DEV) return;
       try {
         const res = await fetch("/api/version?_t=" + Date.now(), { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          if (data && data.version && data.version !== APP_VERSION && isMounted) {
+          const acked = sessionStorage.getItem("aptabase_acked_version");
+          if (data && data.version && data.version !== APP_VERSION && data.version !== acked && isMounted) {
             setNewVersion(data.version);
           }
         }
@@ -51,7 +53,19 @@ export function UpdateNotifier() {
           </div>
         </div>
         <button
-          onClick={() => window.location.reload()}
+          onClick={async () => {
+            if (newVersion) {
+              sessionStorage.setItem("aptabase_acked_version", newVersion);
+            }
+            setNewVersion(null);
+            try {
+              if ("caches" in window) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map((k) => caches.delete(k)));
+              }
+            } catch {}
+            window.location.reload();
+          }}
           className="flex items-center gap-1.5 px-3 py-1.5 bg-background text-foreground hover:bg-background/90 text-xs font-semibold rounded-lg shadow transition-all active:scale-95 flex-shrink-0 cursor-pointer"
         >
           <IconRefresh className="w-3.5 h-3.5" />

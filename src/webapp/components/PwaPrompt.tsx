@@ -6,6 +6,7 @@ import { APP_VERSION } from "../version";
 export function PwaPrompt() {
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [serverVersion, setServerVersion] = useState<string | null>(null);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [dismissedInstall, setDismissedInstall] = useState(false);
 
@@ -18,13 +19,16 @@ export function PwaPrompt() {
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
 
-    // 2. Detector e Verificador Automático via API /api/version
+    // 2. Detector e Verificador Automático via API /api/version (apenas em produção)
     const checkApiVersion = async () => {
+      if (import.meta.env.DEV) return;
       try {
         const res = await fetch("/api/version?_t=" + Date.now(), { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          if (data && data.version && data.version !== APP_VERSION) {
+          const acked = sessionStorage.getItem("aptabase_acked_version");
+          if (data && data.version && data.version !== APP_VERSION && data.version !== acked) {
+            setServerVersion(data.version);
             setUpdateAvailable(true);
           }
         }
@@ -88,12 +92,24 @@ export function PwaPrompt() {
     }
   };
 
-  const handleUpdateClick = () => {
+  const handleUpdateClick = async () => {
+    if (serverVersion) {
+      sessionStorage.setItem("aptabase_acked_version", serverVersion);
+    }
+    setUpdateAvailable(false);
+
     if (waitingWorker) {
       waitingWorker.postMessage({ type: "SKIP_WAITING" });
-    } else {
-      window.location.reload();
+      return;
     }
+
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch {}
+    window.location.reload();
   };
 
   return (

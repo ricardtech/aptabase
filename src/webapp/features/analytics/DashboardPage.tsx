@@ -3,10 +3,8 @@ import { Page, PageHeading } from "@components/Page";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@components/Tooltip";
 import { useApps, useCurrentApp } from "@features/apps";
 import { IconShare } from "@tabler/icons-react";
-import { useAtomValue, useSetAtom } from "jotai/react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useMemo, useEffect } from "react";
-import { dashboardWidgetsAtom, getDashboardWidgetsForAppAtom } from "../../atoms/widgets-atoms";
 import { useTopEventPropsQuery, useTopEventsQuery } from "./useAnalyticsQueries";
 import { CurrentFilters } from "./CurrentFilters";
 import { AppShareInfo } from "./dashboard/AppShareInfo";
@@ -19,8 +17,7 @@ import { TeaserDashboardContainer } from "./dashboard/TeaserDashboardContainer";
 import { VersionWidget } from "./dashboard/VersionWidget";
 import { SportsWidget } from "./dashboard/SportsWidget";
 import { VodMediaWidget } from "./dashboard/VodMediaWidget";
-import { WidgetContainer } from "./dashboard/WidgetContainer";
-import { EventsChartWidget } from "./dashboard/custom-widgets/EventsChartWidget";
+import { hasStreamingTelemetry } from "./dashboard/sports-classifier";
 import { RealtimeGaugeCard } from "./dashboard/RealtimeGaugeCard";
 import { CriticalErrorsCard } from "./dashboard/CriticalErrorsCard";
 import { TrafficSourcesWidget } from "./dashboard/TrafficSourcesWidget";
@@ -52,10 +49,6 @@ export function Component() {
   const resetFilters = () => navigate(`/${app.id}/`);
   const props = { appId: app.id, appName: app.name };
 
-  const getWidgetsForApp = useAtomValue(getDashboardWidgetsForAppAtom);
-  const widgetsConfig = getWidgetsForApp(app.id);
-  const setWidgetsConfig = useSetAtom(dashboardWidgetsAtom);
-
   // 1. Consulta compartilhada de propriedades de telemetria (mesma queryKey de SportsWidget/VodMediaWidget)
   const { data: sportsPropsList } = useTopEventPropsQuery(app.id);
 
@@ -77,85 +70,10 @@ export function Component() {
   }, []);
 
   // 4. Detecção 100% inteligente baseada na TELEMETRIA do aplicativo e identificação de streaming
-  const hasSportsTelemetry = useMemo(() => {
-    // A. Reconhecimento automático se o aplicativo for de streaming (ex: Play Max, Max Vision)
-    const normalizedAppName = (app.name || "").toLowerCase();
-    const isKnownStreamingApp =
-      normalizedAppName.includes("play max") ||
-      normalizedAppName.includes("playmax") ||
-      normalizedAppName.includes("max vision") ||
-      normalizedAppName.includes("maxvision") ||
-      normalizedAppName.includes("iptv") ||
-      normalizedAppName.includes("player");
-
-    // B. Propriedades estritamente de mídia/streaming (filmes, séries, partidas, esportes, vôlei)
-    const hasProps = (sportsPropsList || []).some((row) => {
-      const key = (row.stringKey || "").toLowerCase().trim();
-      return (
-        key === "campeonato" ||
-        key === "partida" ||
-        key === "confronto" ||
-        key === "vôlei" ||
-        key === "volei" ||
-        key === "superliga" ||
-        key === "canal transmissão" ||
-        key === "canal transmissao" ||
-        key === "nome do canal" ||
-        key === "📺 canal" ||
-        key === "🏆 campeonato" ||
-        key === "🏐 vôlei" ||
-        key === "🎬 filme" ||
-        key === "🍿 série" ||
-        key === "filme" ||
-        key === "série" ||
-        key === "serie" ||
-        key === "título do filme" ||
-        key === "título da série" ||
-        key === "nome do filme" ||
-        key === "nome da série"
-      );
-    });
-
-    // C. Eventos estritamente de reprodução de mídia/streaming
-    const hasEvents = (topEventsList || []).some((ev) => {
-      const name = (ev.name || "").toLowerCase().trim();
-      return (
-        name.includes("reprodução tv") ||
-        name.includes("reproducao tv") ||
-        name.includes("reprodução filme") ||
-        name.includes("reproducao filme") ||
-        name.includes("reprodução episódio") ||
-        name.includes("reproducao episodio") ||
-        name.includes("reproduzir canal") ||
-        name.includes("assistir jogo") ||
-        name.includes("assistir canal") ||
-        name.includes("stream_start") ||
-        name.includes("play_media") ||
-        name.includes("vod_play") ||
-        name.includes("player_play")
-      );
-    });
-
-    return isKnownStreamingApp || hasProps || hasEvents;
-  }, [app.name, sportsPropsList, topEventsList]);
-
-  const customWidgets = widgetsConfig.filter((w) => w.type === "custom-events-chart");
-
-  const toggleMinimize = (widgetId: string) => {
-    setWidgetsConfig({
-      type: "toggle-minimized",
-      widgetId,
-      appId: app.id,
-    });
-  };
-
-  const removeWidget = (widgetId: string) => {
-    setWidgetsConfig({
-      type: "toggle-is-defined",
-      widgetId,
-      appId: app.id,
-    });
-  };
+  const hasSportsTelemetry = useMemo(
+    () => hasStreamingTelemetry(app.name, sportsPropsList, topEventsList),
+    [app.name, sportsPropsList, topEventsList],
+  );
 
   const aside = () => {
     if (app.hasOwnership) return null;
@@ -282,29 +200,6 @@ export function Component() {
           <div className="md:col-span-2 rounded-xl border border-border p-5 bg-card shadow-sm transition-shadow hover:shadow-md">
             <RealtimeGaugeCard appId={app.id} className="border-0 shadow-none p-0 bg-transparent" />
           </div>
-
-          {/* 6. Gráficos Personalizados Adicionados pelo Usuário */}
-          {customWidgets.map((widget) => {
-            if (!widget.isDefined) {
-              return (
-                <div key={widget.id} className="md:col-span-2">
-                  <EventsChartWidget {...props} widgetConfig={widget} />
-                </div>
-              );
-            }
-            return (
-              <WidgetContainer
-                key={widget.id}
-                widgetConfig={widget}
-                widgetName={widget?.title ?? "Gráfico Personalizado"}
-                className="md:col-span-2"
-                onToggleMinimize={() => toggleMinimize(widget.id)}
-                onRemove={() => removeWidget(widget.id)}
-              >
-                <EventsChartWidget {...props} widgetConfig={widget} />
-              </WidgetContainer>
-            );
-          })}
         </div>
       </div>
     </Page>

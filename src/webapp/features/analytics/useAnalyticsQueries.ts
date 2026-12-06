@@ -48,7 +48,7 @@ export function useTopEventPropsQuery(appId: string, eventName = "") {
         deviceModel,
       }),
     staleTime: ANALYTICS_STALE_TIME_MS,
-    enabled: !!startDateIso && !!endDateIso && !!granularity,
+    enabled: !!appId && !!startDateIso && !!endDateIso && !!granularity,
   });
 }
 
@@ -93,6 +93,6 @@ export function useTopEventsQuery(appId: string, eventName = "") {
         deviceModel,
       }),
     staleTime: ANALYTICS_STALE_TIME_MS,
-    enabled: !!startDateIso && !!endDateIso && !!granularity,
+    enabled: !!appId && !!startDateIso && !!endDateIso && !!granularity,
   });
 }

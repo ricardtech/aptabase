@@ -45,3 +45,16 @@ export function formatDateTime(value?: string): string {
   if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
+
+/** Formata bytes em B, KB, MB ou GB no padrão brasileiro. */
+export function formatBytes(bytes?: number): string {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let idx = 0;
+  let val = bytes;
+  while (val >= 1024 && idx < units.length - 1) {
+    val /= 1024;
+    idx += 1;
+  }
+  return `${val.toFixed(idx === 0 ? 0 : 1).replace('.', ',')} ${units[idx]}`;
+}
