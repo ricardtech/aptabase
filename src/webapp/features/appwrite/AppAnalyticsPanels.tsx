@@ -6,7 +6,18 @@ import { getAppCategory } from '@features/apps/app-categories';
 import { formatBytes, formatCompact, formatCountry } from './format';
 
 type TopItem = { name?: string; Name?: string; value?: number; Value?: number };
-type TopPropItem = { stringKey?: string; StringKey?: string; stringValue?: string; StringValue?: string; count?: number; Count?: number };
+type TopPropItem = {
+  stringKey?: string;
+  StringKey?: string;
+  stringValue?: string;
+  StringValue?: string;
+  events?: number;
+  Events?: number;
+  sessions?: number;
+  Sessions?: number;
+  count?: number;
+  Count?: number;
+};
 type TrafficItem = { source?: string; Source?: string; channel?: string; Channel?: string; sessions?: number; Sessions?: number; events?: number; Events?: number };
 
 export type BandwidthSummary = {
@@ -158,8 +169,9 @@ export function AppAnalyticsPanels({
   const propItems = (topProps ?? [])
     .map((p) => ({
       name: `${p.stringKey ?? p.StringKey ?? 'prop'}: ${p.stringValue ?? p.StringValue ?? '—'}`,
-      value: Number(p.count ?? p.Count ?? 0),
+      value: Number(p.events ?? p.Events ?? p.sessions ?? p.Sessions ?? p.count ?? p.Count ?? 0),
     }))
+    .sort((a, b) => b.value - a.value)
     .slice(0, 6);
 
   const eventItems = eventTab === 'events' ? normalizeTop(topEvents) : propItems;
