@@ -1,8 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
-import { Navigate } from "react-router-dom";
 import { UserAccount, me } from "./auth";
-import { ErrorState } from "@components/ErrorState";
 import { LoadingState } from "@components/LoadingState";
 
 type Props = {
@@ -11,24 +9,37 @@ type Props = {
 
 type AuthContextType = {
   user: UserAccount | undefined;
+  isLoading: boolean;
 };
 
-const AuthContext = createContext<AuthContextType>({ user: undefined });
+const AuthContext = createContext<AuthContextType>({ user: undefined, isLoading: true });
 
+/**
+ * Provê o usuário autenticado para toda a aplicação.
+ *
+ * Importante: este provider NÃO redireciona. A proteção de rota fica a cargo
+ * do ConsoleLayout (que manda para /auth quando não há usuário). Manter o
+ * redirecionamento aqui causaria loop ao visitar /auth sem sessão.
+ */
 export function AuthProvider(props: Props) {
-  const { isLoading, isError, data: user } = useQuery({
+  const { isLoading, data: user } = useQuery({
     queryKey: ["me"],
     queryFn: me,
-    retry: 3,
+    retry: 1,
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 3000),
     staleTime: 1000 * 60 * 5,
   });
 
   if (isLoading) return <LoadingState size="lg" color="primary" delay={0} />;
-  if (isError) return <ErrorState />;
-  if (!user) return <Navigate to="/auth" />;
 
-  return <AuthContext.Provider value={{ user }}>{props.children}</AuthContext.Provider>;
+  // Não bloqueia a aplicação com tela de erro: se o "me()" falhar (ex.: backend
+  // indisponível / 502), tratamos como "não autenticado" e deixamos o usuário
+  // chegar à tela de login, onde o erro real aparece ao tentar entrar.
+  return (
+    <AuthContext.Provider value={{ user: user ?? undefined, isLoading }}>
+      {props.children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuthState(): AuthContextType {

@@ -13,7 +13,7 @@ export function SignInWithGitHub() {
             clipRule="evenodd"
           />
         </svg>
-        <span>Continue with GitHub</span>
+        <span>Continuar com GitHub</span>
       </a>
     </Button>
   );

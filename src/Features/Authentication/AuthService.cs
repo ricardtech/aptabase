@@ -204,6 +204,14 @@ public class AuthService : IAuthService
             new("email", user.Email),
         };
 
+        // Monitores e configurações globais da instância são restritos ao
+        // proprietário. Em instância auto-hospedada (single-tenant) o dono é o
+        // primeiro usuário criado; o claim evita uma consulta por requisição.
+        if (await IsInstanceOwnerAsync(user.Id))
+        {
+            claims.Add(new Claim("is_instance_owner", "true"));
+        }
+
         var claimsIdentity = new ClaimsIdentity(
             claims, CookieAuthenticationDefaults.AuthenticationScheme);
 
@@ -217,6 +225,28 @@ public class AuthService : IAuthService
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(claimsIdentity),
             authProperties);
+    }
+
+    /// <summary>
+    /// Verdadeiro quando o usuário é o primeiro criado na instância (dono em
+    /// cenário auto-hospedado single-tenant).
+    /// </summary>
+    private async Task<bool> IsInstanceOwnerAsync(string userId)
+    {
+        try
+        {
+            var conn = _db.Connection;
+            var ownerId = await conn.QueryFirstOrDefaultAsync<string>(
+                new CommandDefinition("SELECT id FROM users ORDER BY created_at ASC, id ASC LIMIT 1"));
+
+            return string.Equals(ownerId, userId, StringComparison.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            // Falha ao resolver o dono não deve impedir o login.
+            _logger.LogWarning(ex, "Não foi possível verificar o proprietário da instância");
+            return false;
+        }
     }
 
     public Task DeleteUserByIdAsync(string id, CancellationToken cancellationToken)

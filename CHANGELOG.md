@@ -6,6 +6,58 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v2.10.0] - 06/12/2026
+
+### ✨ Visão Geral (Layout Appwrite)
+- **Overview no padrão Appwrite Console**: linha de 5 indicadores com variação percentual, gráfico de duas séries com legenda, painel "Top países" e grade de aplicativos com botão "Adicionar app".
+- **Dados 100% reais**: `/api/_stats/metrics` (com comparação ao período anterior), `/api/_stats/periodic` (série temporal), `/api/_stats/top-countries` e `/api/_stats/live-sessions`.
+- **Gráfico em SVG próprio**: sem dependência de Chart.js na rota inicial, com eixos, rótulos de tempo em PT-BR e formatação compacta (`9`, `1,2 mil`).
+- **Criação de app inline**: o botão "Adicionar app" abre um formulário no próprio painel e usa o `createApp` do contexto.
+- **Totalmente responsivo**: indicadores em grade 2/3/5 colunas, gráfico fluido, painéis empilhados no mobile e alvos de toque com altura mínima confortável.
+
+### 📱 Responsividade (todas as telas)
+- **Validado em 320, 375, 768, 1024 e 1440 px**: nenhuma rota (`/`, `/usage`, `/activity`, `/monitors`, `/auth`, `/auth/register`) apresenta rolagem horizontal (`scrollWidth === clientWidth`).
+- **Indicadores adaptativos**: grade de KPIs em 2 colunas no celular, 3 no tablet e 5 no desktop, sem rolagem lateral.
+- **Gráfico e painéis fluidos**: série temporal com 192 px no celular e 256 px a partir de `sm`; painel de países empilhado abaixo do gráfico no mobile.
+- **Drawer de navegação**: menu lateral vira gaveta com fechamento por overlay; itens em PT-BR e alvos de toque ≥ 40 px.
+- **Formulários**: seletor de período e campo "Adicionar app" ocupam a largura total no celular.
+
+### ✨ Uso e Atividade (dados reais)
+- **`UsagePage` reescrita**: abas Eventos, Sistemas, Versões, Países e Dispositivos consumindo `top-events`, `top-operatingsystems`, `top-appversions`, `top-countries` e `top-devices`, com seletor de período e barras proporcionais. Removidos valores fixos e textos em inglês.
+- **`ActivityPage` reescrita**: lista de sessões ao vivo com versão, sistema, país, duração e contagem de eventos, com estados de carregamento e vazio em PT-BR.
+- **Formatadores compartilhados**: `features/appwrite/format.ts` centraliza número compacto, duração (agora com horas: `3h 05m`), país e data/hora.
+
+### 🔒 Privacidade
+- **Telemetria de desenvolvimento opt-in**: o SDK só inicializa em dev com `VITE_APTABASE_DEV_TELEMETRY=1`, eliminando o `ERR_SSL_PROTOCOL_ERROR` de `https://localhost:3000/api/v0/event` e o envio de dados de desenvolvimento.
+
+### ✨ Nova Tela de Login (Padrão Appwrite)
+- **Redesign completo da autenticação**: `AuthPage` reconstruída com o design system do projeto — logo na cor de marca (`#f02e65`), card escuro com borda, brilho suave ao fundo, tipografia e espaçamentos no padrão Appwrite Console.
+- **Componentes nativos**: uso de `TextInput` e `Button` do design system, com estados de foco, erro e carregamento consistentes.
+- **Mostrar/ocultar senha**: novo botão de olho dentro do campo (prop `trailing` adicionada ao `TextInput`), com `aria-label` e `aria-pressed` para acessibilidade.
+- **Botões OAuth em PT-BR**: "Continuar com Google" e "Continuar com GitHub".
+- **Link de cadastro**: rota `/auth/register` adicionada e funcional.
+
+### 🐛 Correções Críticas
+- **AuthProvider na raiz**: o provider nunca era montado, fazendo `useAuthState()` retornar sempre `undefined` e o `ConsoleLayout` redirecionar para `/auth` indefinidamente. Agora está montado em `main.tsx` e o login funciona de fato.
+- **AppsProvider ausente**: `AppSelector`, `NavMenu` e as páginas do console chamavam `useApps()` sem nenhum provider montado, gerando `useApps must be used within a AppsProvider` e a tela de erro logo após o login. O `AppsProvider` agora envolve o `ConsoleLayout` na rota raiz.
+- **Falha de carregamento de apps não derruba o console**: se `GET /api/_apps` falhar, o shell continua carregando com lista vazia em vez de exibir uma tela de erro global.
+- **Dapper no `MonitorBackgroundService`**: `SELECT *` em `monitors` (14 colunas) e `platform_alert_settings` (13 colunas) não materializava nos records de 14 e 8 campos (`GlobalAlertRow`), quebrando o ciclo de monitores a cada minuto. Consultas agora usam colunas explícitas com `COALESCE` e aliases.
+- **Vazamento de hash de senha na API**: `UserAccount.PasswordHash` era serializado nas respostas de `/api/_auth/login`, `/api/_auth/register` e `/api/_auth/me`. Marcado com `[JsonIgnore]`.
+- **Estatísticas no caminho ClickHouse**: `ClickHouseQueryClient.NamedQueryAsync` passava o `CancellationToken` como segundo argumento posicional do Dapper, que o interpretava como parâmetro SQL e falhava (`The member None of type System.Threading.CancellationToken cannot be used as a parameter value`). Agora usa `CommandDefinition`.
+- **Aba Monitores sempre 403**: o claim `is_instance_owner` nunca era emitido no cookie de sessão, então `MonitorsController.IsOwner()` negava até o dono. O login agora marca o primeiro usuário da instância como proprietário.
+- **App padrão ao entrar**: sem `appId` na URL (logo após o login), `useCurrentApp()` retorna o primeiro app da lista em vez de deixar o painel em "Selecione um App".
+- **Content Security Policy**: `connect-src` passou a incluir `'self'` (antes sobrescrevia o `default-src 'self'`, bloqueando chamadas same-origin como `/api/*` e o service worker) e `worker-src 'self' blob:`.
+- **Service Worker / cache**: `CACHE_NAME` atualizado para `ricardtech-telemetry-v2.10.0`, eliminando a tela antiga servida do cache.
+- **React Router v7**: flags aplicadas corretamente em `createBrowserRouter` (5 flags) e `RouterProvider` (`v7_startTransition`), removendo todos os warnings do console.
+- **Remoção do `vite-plugin-mkcert`**: `bun run dev` não exige mais `sudo`; TLS fica a cargo do Traefik/Cloudflare Tunnel.
+
+### 🔧 Infraestrutura
+- **Proxy de desenvolvimento**: `/api`, `/uploads` e `/webhook` apontando para o backend local HTTP em `http://localhost:5251`.
+- **Validação local**: stack Docker com Postgres restaurado do dump de produção + backend `2.9.9`, permitindo login real antes da publicação.
+
+### 📊 Métricas de Código
+- **Total**: **28.271 linhas** de código em **354 arquivos-fonte** (`128` `.cs` · `183` `.tsx` · `37` `.ts` · `4` `.css` · `2` `.js`).
+
 ## [v2.8.8] - 04/12/2026
 
 ## [v2.9.7] - 06/12/2026

@@ -1,13 +1,13 @@
 import { ThemeProvider } from "@features/theme";
+import { AuthProvider } from "./features/auth";
 import "@fontsource/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "cal-sans";
 import { Provider } from "jotai";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { RouterProvider } from "react-router-dom";
 import { initAnalytics } from "./analytics";
-import router from "./router";
+import { Router } from "./router";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,7 +25,9 @@ ReactDOM.createRoot(root).render(
     <ThemeProvider>
       <Provider>
         <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
+          <AuthProvider>
+            <Router />
+          </AuthProvider>
         </QueryClientProvider>
       </Provider>
     </ThemeProvider>

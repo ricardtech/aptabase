@@ -18,3 +18,16 @@ src/Properties/*
 AGENTS.md
 skills-lock.json
 
+
+# Segredos e credenciais (nunca versionar)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+keystore/
+credentials.json
+secrets.json

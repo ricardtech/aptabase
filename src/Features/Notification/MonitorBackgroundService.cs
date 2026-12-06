@@ -43,11 +43,26 @@ public class MonitorBackgroundService(
         using var scope = _scopeFactory.CreateScope();
         var dataSource = scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
         await using var conn = await dataSource.OpenConnectionAsync(ct);
-        var monitors = (await conn.QueryAsync<MonitorRow>(
-            "SELECT * FROM monitors WHERE enabled = TRUE", ct)).ToList();
+        var monitors = (await conn.QueryAsync<MonitorRow>(@"
+            SELECT id AS Id, name AS Name, kind AS Kind, target AS Target,
+                   COALESCE(threshold, 0) AS Threshold,
+                   COALESCE(interval_seconds, 300) AS IntervalSeconds,
+                   COALESCE(enabled, TRUE) AS Enabled,
+                   COALESCE(last_status, 'unknown') AS LastStatus,
+                   last_checked_at AS LastCheckedAt,
+                   COALESCE(last_error, '') AS LastError,
+                   COALESCE(alert_whatsgo, TRUE) AS AlertWhatsGo,
+                   COALESCE(alert_telegram, TRUE) AS AlertTelegram,
+                   created_at AS CreatedAt, updated_at AS UpdatedAt
+            FROM monitors WHERE enabled = TRUE", ct)).ToList();
 
-        var global = await conn.QueryFirstOrDefaultAsync<GlobalAlertRow>(
-            "SELECT * FROM platform_alert_settings WHERE id = 1", ct);
+        var global = await conn.QueryFirstOrDefaultAsync<GlobalAlertRow>(@"
+            SELECT whatsgo_url AS WhatsGoUrl, whatsgo_instance AS WhatsGoInstance,
+                   whatsgo_token AS WhatsGoToken, whatsgo_phone AS WhatsGoPhone,
+                   whatsgo_enabled AS WhatsGoEnabled,
+                   telegram_bot_token AS TelegramBotToken, telegram_chat_id AS TelegramChatId,
+                   telegram_enabled AS TelegramEnabled
+            FROM platform_alert_settings WHERE id = 1", ct);
 
         foreach (var monitor in monitors)
         {
@@ -127,7 +142,7 @@ public class MonitorBackgroundService(
     private sealed record MonitorRow(
         long Id, string Name, string Kind, string Target,
         double Threshold, int IntervalSeconds, bool Enabled,
-        string LastStatus, DateTime LastCheckedAt, string LastError,
+        string LastStatus, DateTime? LastCheckedAt, string LastError,
         bool AlertWhatsGo, bool AlertTelegram, DateTime CreatedAt, DateTime UpdatedAt);
 
     private sealed record GlobalAlertRow(

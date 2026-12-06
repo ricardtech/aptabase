@@ -1,133 +1,172 @@
-import React, { useState, useEffect } from 'react';
-import { AlertTriangle, CheckCircle, Loader2, Zap, Globe, Calendar, Eye, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Clock, ShieldAlert } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { useApps, useCurrentApp } from '@features/apps';
+import { useCurrentApp } from '@features/apps';
+
+/** Formato devolvido por GET /api/monitors */
+type Monitor = {
+  id: number;
+  name: string;
+  kind: string;
+  target: string;
+  threshold: number;
+  intervalSeconds: number;
+  enabled: boolean;
+  lastStatus: string | null;
+  lastCheckedAt: string | null;
+  lastError?: string | null;
+  alertWhatsGo: boolean;
+  alertTelegram: boolean;
+};
+
+type MonitorsResult = {
+  monitors: Monitor[];
+  forbidden: boolean;
+};
 
 export function MonitorsPage() {
-  const { apps } = useApps();
   const currentApp = useCurrentApp();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['monitors', currentApp?.id],
+  const { data, isLoading } = useQuery<MonitorsResult>({
+    queryKey: ['monitors'],
     queryFn: async () => {
-      if (!currentApp?.id) return null;
-      const response = await fetch(`/api/monitors?appId=${currentApp.id}`);
-      if (!response.ok) return null;
-      return response.json();
+      const response = await fetch('/api/monitors');
+
+      // A rota é restrita ao proprietário da instância.
+      if (response.status === 403) return { monitors: [], forbidden: true };
+      if (!response.ok) return { monitors: [], forbidden: false };
+
+      const monitors = (await response.json()) as Monitor[];
+      return { monitors: Array.isArray(monitors) ? monitors : [], forbidden: false };
     },
     enabled: !!currentApp?.id,
   });
 
-  const { data: topDevices, isLoading: loading2 } = useQuery({
-    queryKey: ['top-devices', currentApp?.id],
-    queryFn: async () => {
-      if (!currentApp?.id) return null;
-      const response = await fetch(`/api/_stats/top-devices?appId=${currentApp.id}`);
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!currentApp?.id,
-  });
+  const monitors = data?.monitors ?? [];
+  const forbidden = data?.forbidden ?? false;
 
-  const { data: trafficSources, isLoading: loading3 } = useQuery({
-    queryKey: ['traffic-sources-mon', currentApp?.id],
-    queryFn: async () => {
-      if (!currentApp?.id) return null;
-      const response = await fetch(`/api/_stats/traffic-sources?appId=${currentApp.id}`);
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!currentApp?.id,
-  });
+  const firing = monitors.filter((m) => m.lastStatus === 'falha').length;
+  const ok = monitors.filter((m) => m.lastStatus === 'ok').length;
+  const unknown = monitors.length - firing - ok;
+  const successRate = ok + firing > 0 ? Math.round((ok / (ok + firing)) * 100) : 0;
 
-  if (!currentApp?.id) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-[#9ca3af]">Selecionando um aplicativo para monitores...</p>
-      </div>
-    );
-  }
-
-  const monitors = data as { firing: number; ok: number; severity: string; checks: any[] } || { firing: 0, ok: 0, severity: 'info', checks: [] };
+  const lastCheckedLabel = (value: string | null) => {
+    if (!value) return 'Nunca verificado';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? 'Nunca verificado'
+      : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  };
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-white tracking-tight">Monitors</h1>
-        <p className="text-sm text-[#9ca3af] mt-1">HTTP endpoint monitoring with real-time threshold alerts.</p>
+        <h1 className="text-2xl font-bold text-white tracking-tight">Monitores</h1>
+        <p className="text-sm text-[#9ca3af] mt-1">
+          Acompanhamento de endpoints HTTP e alertas por limite de uso.
+        </p>
       </div>
 
-      {/* Monitors Status */}
-      <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-6">
-        <div className="flex items-center space-x-4 mb-4">
-          <div className="flex items-center space-x-2">
-            <AlertTriangle className="w-5 h-5 text-[#f02e65] shrink-0" />
-            <span className="text-sm font-medium text-white">Status dos Monitores</span>
-          </div>
-          <div className="w-8 h-8 rounded-md bg-[#1f2433] flex items-center justify-center text-xs font-bold text-white">
-            {monitors.severity === 'critical' ? 'CRIT' : monitors.severity === 'warning' ? 'WARN' : 'OK'}
+      {forbidden && (
+        <div className="bg-[#0c0e15] rounded-2xl border border-[#f02e65]/30 p-4 sm:p-6 flex items-start space-x-3">
+          <ShieldAlert className="w-5 h-5 text-[#f02e65] shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold text-white">Acesso restrito</p>
+            <p className="text-xs text-[#9ca3af] mt-1">
+              Apenas o proprietário da instância pode visualizar e gerenciar monitores.
+            </p>
           </div>
         </div>
+      )}
 
-        <div className="grid grid-cols-2 gap-2">
+      {/* Status geral */}
+      <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-4 sm:p-6">
+        <div className="flex items-center space-x-2 mb-4">
+          <AlertTriangle className="w-5 h-5 text-[#f02e65] shrink-0" />
+          <span className="text-sm font-medium text-white">Status dos monitores</span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
           <div className="bg-[#151721] rounded px-3 py-2 text-center">
-            <span className="text-xs font-medium text-[#f02e65]">Firing</span>
-            <span className="text-2xl font-bold text-white">{monitors.firing}</span>
+            <span className="text-xs font-medium text-[#f02e65]">Com falha</span>
+            <span className="block text-2xl font-bold text-white">{firing}</span>
           </div>
           <div className="bg-[#151721] rounded px-3 py-2 text-center">
-            <span className="text-xs font-medium text-[#4ade80]">OK</span>
-            <span className="text-2xl font-bold text-white">{monitors.ok}</span>
+            <span className="text-xs font-medium text-[#4ade80]">Saudáveis</span>
+            <span className="block text-2xl font-bold text-white">{ok}</span>
+          </div>
+          <div className="bg-[#151721] rounded px-3 py-2 text-center">
+            <span className="text-xs font-medium text-[#9ca3af]">Sem verificação</span>
+            <span className="block text-2xl font-bold text-white">{unknown}</span>
           </div>
         </div>
       </div>
 
-      {/* Checks List */}
+      {/* Lista de monitores */}
       <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] overflow-hidden">
-        <div className="bg-[#0c0e15] px-4 py-3 border-b border-[#1b1e29]">
-          <h3 className="text-sm font-bold text-white">Monitor Checks</h3>
+        <div className="px-4 py-3 border-b border-[#1b1e29]">
+          <h3 className="text-sm font-bold text-white">Verificações configuradas</h3>
         </div>
         <div className="p-4">
           {isLoading ? (
-            <p className="text-center text-xs text-[#6b7280]">Carregando verificações...</p>
-          ) : monitors.checks.length > 0 ? (
+            <p className="text-center text-xs text-[#6b7280]">Carregando monitores...</p>
+          ) : monitors.length > 0 ? (
             <div className="space-y-3">
-              {monitors.checks.slice(0, 8).map((check: any, index) => (
-                <div key={index} className="flex items-start space-x-3 px-2 py-1 border-b border-[#232736] last:border-0 last:pb-1">
-                  <div className="w-8 h-8 rounded-md bg-[#1f2433] flex items-center justify-center flex-shrink-0">
-                    <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
+              {monitors.map((monitor) => {
+                const healthy = monitor.lastStatus === 'ok';
+                return (
+                  <div
+                    key={monitor.id}
+                    className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3 px-1 sm:px-2 py-3 border-b border-[#232736] last:border-0 last:pb-1"
+                  >
+                    <div className="w-8 h-8 rounded-md bg-[#1f2433] flex items-center justify-center flex-shrink-0">
+                      {healthy ? (
+                        <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 text-[#f02e65] shrink-0" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-white truncate">{monitor.name}</p>
+                      <p className="text-xs text-[#9ca3af] truncate">{monitor.target}</p>
+                      <p className="text-[11px] text-[#6b7280] flex items-center gap-1 mt-0.5">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        {lastCheckedLabel(monitor.lastCheckedAt)}
+                        {!monitor.enabled && ' · desativado'}
+                      </p>
+                    </div>
+                    <div className="pl-11 sm:pl-0 text-left sm:text-right shrink-0">
+                      <p
+                        className={`text-xs font-medium ${
+                          healthy ? 'text-[#4ade80]' : monitor.lastStatus ? 'text-[#f02e65]' : 'text-[#9ca3af]'
+                        }`}
+                      >
+                        {monitor.lastStatus ?? 'desconhecido'}
+                      </p>
+                      <p className="text-[10px] text-[#6b7280]">a cada {monitor.intervalSeconds}s</p>
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{check.name || 'Unnamed check'}</p>
-                    <p className="text-xs text-[#9ca3af]">Last checked: {check.lastChecked ? new Date(check.lastChecked).toLocaleTimeString('pt-BR') : 'N/A'}</p>
-                  </div>
-                  <div className="w-12 text-right">
-                    <p className="text-xs font-medium text-white">{check.status || 'unknown'}</p>
-                    <p className="text-[10px] text-[#6b7280]">{check.responseTime?.ms || '—'}ms</p>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
-            <p className="text-center py-8 text-xs text-[#6b7280]">Nenhuma verificação de monitor configurada.</p>
+            <p className="text-center py-8 text-xs text-[#6b7280]">
+              {forbidden ? 'Sem permissão para listar monitores.' : 'Nenhum monitor configurado.'}
+            </p>
           )}
         </div>
       </div>
 
-      {/* Real-time Metrics */}
-      <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-6">
-        <h3 className="text-sm font-bold text-white mb-4">Real-time Metrics</h3>
-        <div className="grid grid-cols-3 gap-4">
+      {/* Métricas em tempo real */}
+      <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-4 sm:p-6">
+        <h3 className="text-sm font-bold text-white mb-4">Métricas em tempo real</h3>
+        <div className="grid grid-cols-2 gap-4">
           <div className="bg-[#151721] rounded px-3 py-2 text-center">
-            <span className="text-xs text-[#9ca3af]">Total Checks</span>
-            <span className="text-2xl font-bold text-white">{monitors.firing + monitors.ok}</span>
+            <span className="text-xs text-[#9ca3af]">Total de verificações</span>
+            <span className="block text-2xl font-bold text-white">{ok + firing}</span>
           </div>
           <div className="bg-[#151721] rounded px-3 py-2 text-center">
-            <span className="text-xs text-[#f02e65]">Avg Response</span>
-            <span className="text-2xl font-bold text-white">124ms</span>
-          </div>
-          <div className="bg-[#151721] rounded px-3 py-2 text-center">
-            <span className="text-xs text-[#4ade80]">Success Rate</span>
-            <span className="text-2xl font-bold text-white">{Math.round((monitors.ok / (monitors.firing + monitors.ok)) * 100)}%</span>
+            <span className="text-xs text-[#4ade80]">Taxa de sucesso</span>
+            <span className="block text-2xl font-bold text-white">{successRate}%</span>
           </div>
         </div>
       </div>

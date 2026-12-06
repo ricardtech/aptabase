@@ -6,7 +6,7 @@
   <h3 align="center">Aptabase (Tradução PT-BR - Ricard Tech)</h3>
 
   <p align="center">
-    <strong>Aptabase v2.9.9</strong> — Telemetria e Analytics para Aplicativos e Websites.
+    <strong>Aptabase v2.10.0</strong> — Telemetria e Analytics para Aplicativos e Websites.
     <br />
     Código Aberto. Focado em Privacidade. Leve e Simples.
     <br />
@@ -15,7 +15,7 @@
   </p>
 </div>
 
-# 📌 Sobre a Versão v2.9.9
+# 📌 Sobre a Versão v2.10.0
 
 Esta é a versão mais completa do Aptabase, com uma reestruturação 1:1 do frontend para espelhar o design system do Appwrite Console, totalmente em Português do Brasil, com conectividade total ao backend real.
 
@@ -25,14 +25,14 @@ Esta é a versão mais completa do Aptabase, com uma reestruturação 1:1 do fro
 - **100% em Português do Brasil**: Todas as labels, títulos, descrições e mensagens traduzidas para PT-BR.
 - **100% Dados Reais do Backend**: Todas as páginas conectadas aos endpoints do backend .NET (`/api/_stats/*`, `/api/monitors`) - zero mock data. Lista de apps filtrando pelo banco srv01br (Play Max, CDN Proxy, Omni Gestor, etc.).
 - **Menu Lateral Preservado**: Menus originais do Aptabase mantidos (Início, Aplicativo com subitems) + 4 novos itens Observabilidade.
-- **Versionamento Semântico Corrigido**: Regra `.9` → incrementar minor e zerar patch (2.9.6 é a versão final da série 2.x).
+- **Versionamento Semântico Corrigido**: Regra `.9` → incrementar minor e zerar patch (2.9.9 → 2.10.0, seguindo a regra de nunca usar patch .10).
 
 ## 📦 Stack Tecnológica
 
 - **Frontend**: React 18 + Tailwind CSS v4
 - **Backend**: .NET 8 (ASP.NET Core) com ClickHouse e PostgreSQL
 - **Banco de Dados**: ClickHouse (events), PostgreSQL (metadata)
-- **Docker**: Imagem `alaxricard/aptabase:2.9.6` (estágio `final`)
+- **Docker**: Imagem `alaxricard/aptabase:2.10.0` (estágio `final`)
 
 ## 📊 Links Rápidos
 

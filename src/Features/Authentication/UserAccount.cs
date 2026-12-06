@@ -1,5 +1,6 @@
 using System.Text;
 using System.Security.Cryptography;
+using System.Text.Json.Serialization;
 
 namespace Aptabase.Features.Authentication;
 
@@ -8,7 +9,11 @@ public class UserAccount
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Email { get; set; } = "";
+
+    // Nunca deve sair na API (respostas de login, /me, /_apps etc.).
+    [JsonIgnore]
     public string? PasswordHash { get; set; }
+
     public string AvatarUrl => GetAvatarUrl();
     public char? LockReason { get; set; }
 

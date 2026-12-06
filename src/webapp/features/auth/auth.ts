@@ -17,7 +17,10 @@ export async function getOAuthProviders(): Promise<OAuthProviders> {
   return await api.get<OAuthProviders>("/_auth/providers");
 }
 
-export async function signInWithPassword(email: string, password?: string): Promise<{ success: boolean; error?: string }> {
+export async function signInWithPassword(
+  email: string,
+  password?: string
+): Promise<{ success: boolean; error?: string; user?: UserAccount }> {
   const [status, response] = await api.fetch("POST", "/_auth/signin", {
     email,
     password,
@@ -25,7 +28,8 @@ export async function signInWithPassword(email: string, password?: string): Prom
 
   if (status === 200) {
     trackEvent("signin");
-    return { success: true };
+    const user = (await response.json().catch(() => null)) as UserAccount | null;
+    return { success: true, user: user ?? undefined };
   }
 
   if (status === 401) {
@@ -41,7 +45,11 @@ export async function signInWithPassword(email: string, password?: string): Prom
   return { success: false, error: "Erro ao realizar autenticação." };
 }
 
-export async function registerWithPassword(name: string, email: string, password?: string): Promise<{ success: boolean; error?: string }> {
+export async function registerWithPassword(
+  name: string,
+  email: string,
+  password?: string
+): Promise<{ success: boolean; error?: string; user?: UserAccount }> {
   const [status, response] = await api.fetch("POST", "/_auth/register", {
     name,
     email,
@@ -50,7 +58,8 @@ export async function registerWithPassword(name: string, email: string, password
 
   if (status === 200) {
     trackEvent("register");
-    return { success: true };
+    const user = (await response.json().catch(() => null)) as UserAccount | null;
+    return { success: true, user: user ?? undefined };
   }
 
   if (status === 400 || status === 409) {

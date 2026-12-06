@@ -1,105 +1,126 @@
-import React, { useEffect } from 'react';
-import { AlertTriangle, ShieldAlert, Terminal, Globe, Clock, Activity as ActivityIcon } from 'lucide-react';
+import { Activity as ActivityIcon, Clock, Globe, MonitorSmartphone } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { useApps, useCurrentApp } from '@features/apps';
+import { useCurrentApp } from '@features/apps';
+import { formatDateTime, formatDuration } from './format';
+
+type LiveSession = {
+  id?: string;
+  startedAt?: string;
+  duration?: number;
+  eventsCount?: number;
+  appVersion?: string;
+  countryCode?: string;
+  regionName?: string;
+  osName?: string;
+  osVersion?: string;
+  deviceModel?: string;
+};
 
 export function ActivityPage() {
-  const { apps } = useApps();
   const currentApp = useCurrentApp();
 
-  const { data: recentSessions, isLoading } = useQuery({
+  const { data: recentSessions, isLoading } = useQuery<LiveSession[]>({
     queryKey: ['live-sessions', currentApp?.id],
     queryFn: async () => {
-      if (!currentApp?.id) return null;
+      if (!currentApp?.id) return [];
       const response = await fetch(`/api/_stats/live-sessions?appId=${currentApp.id}`);
-      if (!response.ok) return null;
-      return response.json();
+      if (!response.ok) return [];
+      const rows = await response.json();
+      return Array.isArray(rows) ? rows : [];
     },
     enabled: !!currentApp?.id,
   });
 
-  const { data: engagement, isLoading: loading2 } = useQuery({
-    queryKey: ['engagement', currentApp?.id],
-    queryFn: async () => {
-      if (!currentApp?.id) return null;
-      const response = await fetch(`/api/_stats/engagement?appId=${currentApp.id}`);
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!currentApp?.id,
-  });
-
-  if (isLoading || !currentApp?.id) {
+  if (!currentApp?.id) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-[#9ca3af]">Selecionando um aplicativo para ver atividade...</p>
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <p className="text-sm text-[#9ca3af]">Selecione um aplicativo para ver a atividade.</p>
       </div>
     );
   }
 
-  const sessions = recentSessions || [];
-  const engagementData = engagement || { Sessions: 0, BouncedSessions: 0, ViewsPerVisit: 0, BounceRate: 0 };
+  const sessions = recentSessions ?? [];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-white tracking-tight">Activity</h1>
-        <p className="text-sm text-[#9ca3af] mt-1">Every change to this project is logged here: who made it, from where, and when.</p>
+        <h1 className="text-2xl font-bold text-white tracking-tight">Atividade</h1>
+        <p className="text-sm text-[#9ca3af] mt-1">
+          Sessões recentes recebidas de {currentApp.name}.
+        </p>
       </div>
 
-      {/* Retention Banner */}
-      <div className="bg-[#1c1815] border border-[#f59e0b]/30 rounded-xl p-4 flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <AlertTriangle className="w-4 h-4 text-[#f59e0b] shrink-0" />
-          <div>
-            <span className="font-semibold text-white">Histórico limitado</span>
-            <span className="text-[#d1d5db] text-xs"> Seu plano inclui 1 dia de histórico de atividade. Upgrade para retenção maior.</span>
-          </div>
-        </div>
-        <button className="bg-[#f59e0b] hover:bg-[#d97706] text-black text-xs font-bold px-3 py-1.5 rounded-lg transition shrink-0">
-          Upgrade
-        </button>
-      </div>
-
-      {/* Audit Trail */}
       <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] overflow-hidden">
-        <div className="bg-[#0c0e15] px-6 py-4 border-b border-[#1b1e29]">
-          <div className="flex items-start space-x-3">
-            <ActivityIcon className="w-5 h-5 mt-1 text-[#f02e65] shrink-0" />
-            <div>
-              <p className="text-sm font-medium text-white">Recent project activity</p>
-              <p className="text-xs text-[#9ca3af] mt-1">Actions performed by team members, API keys, or webhooks will appear here.</p>
-            </div>
+        <div className="flex items-start gap-3 border-b border-[#1b1e29] px-4 py-4 sm:px-6">
+          <ActivityIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#f02e65]" />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-white">Sessões recentes</p>
+            <p className="mt-1 text-xs text-[#9ca3af]">
+              {sessions.length > 0
+                ? `${sessions.length} ${sessions.length === 1 ? 'sessão listada' : 'sessões listadas'} neste momento.`
+                : 'As sessões aparecem aqui assim que o aplicativo enviar eventos.'}
+            </p>
           </div>
         </div>
 
-        <div className="bg-[#0c0e15] rounded-b-2xl border border-[#1b1e29] max-h-96 overflow-y-auto">
-          {sessions.length > 0 ? (
-            <div className="space-y-2 px-3 pb-3">
-              {sessions.map((session: any, index: number) => (
-                <div key={index} className="flex items-start space-x-3 px-2 py-1 border-b border-[#232736] last:border-0 last:pb-1">
-                  <div className="w-8 h-8 rounded-md bg-[#1f2433] flex items-center justify-center flex-shrink-0">
-                    <span className="text-xs font-bold text-white">{session.id?.substring(0, 6) || '-'}</span>
+        {isLoading ? (
+          <p className="py-12 text-center text-xs text-[#6b7280]">Carregando sessões...</p>
+        ) : sessions.length === 0 ? (
+          <div className="p-8 text-center text-[#6b7280]">
+            <ActivityIcon className="mx-auto mb-3 h-12 w-12 opacity-40 text-[#f02e65]" />
+            <p className="text-sm font-medium text-white">Nenhuma atividade recente</p>
+            <p className="mt-1 text-xs text-[#9ca3af]">
+              As sessões aparecem aqui assim que o aplicativo enviar eventos.
+            </p>
+          </div>
+        ) : (
+          <ul className="max-h-[32rem] divide-y divide-[#232736] overflow-y-auto">
+            {sessions.map((session, index) => (
+              <li
+                key={session.id ?? index}
+                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#1f2433] font-mono text-[11px] font-bold text-white">
+                    {session.id?.substring(0, 6) || '—'}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{session.appVersion || 'N/A'}</p>
-                    <p className="text-xs text-[#9ca3af]">{session.startedAt ? new Date(session.startedAt).toLocaleDateString('pt-BR') : 'N/A'}</p>
-                  </div>
-                  <div className="w-12 text-right">
-                    <p className="text-xs font-medium text-white">{session.eventsCount || 0} events</p>
-                    <p className="text-[10px] text-[#6b7280]">{session.duration ? `${session.duration}s` : '0s'}</p>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-white">
+                      Versão {session.appVersion || 'não informada'}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#9ca3af]">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3 w-3 shrink-0" />
+                        {formatDateTime(session.startedAt)}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <MonitorSmartphone className="h-3 w-3 shrink-0" />
+                        {session.osName
+                          ? `${session.osName}${session.osVersion ? ` ${session.osVersion}` : ''}`
+                          : 'Sistema desconhecido'}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Globe className="h-3 w-3 shrink-0" />
+                        {session.countryCode || '—'}
+                      </span>
+                    </p>
                   </div>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="p-8 text-center text-[#6b7280]">
-              <ActivityIcon className="w-12 h-12 mx-auto mb-3 opacity-40 text-[#f02e65]" />
-              <p className="text-sm font-medium text-white">Nenhuma atividade recente</p>
-              <p className="text-xs text-[#9ca3af] mt-1">Actions performed by team members, API keys, or webhooks will appear here.</p>
-            </div>
-          )}
-        </div>
+
+                <div className="flex items-center gap-4 pl-12 text-right sm:pl-0">
+                  <div>
+                    <p className="text-xs font-medium text-white">
+                      {session.eventsCount ?? 0} eventos
+                    </p>
+                    <p className="text-[10px] text-[#6b7280]">
+                      {formatDuration(session.duration)}
+                    </p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

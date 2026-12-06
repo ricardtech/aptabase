@@ -21,7 +21,12 @@ public class ClickHouseQueryClient : IQueryClient
         var dict = args.GetType().GetProperties().ToDictionary(p => p.Name, p => FormatArg(p.GetValue(args, null)));
         var template = await ReadNamedQuery(name);
         var query = await template.RenderAsync(dict);
-        return await _conn.QueryAsync<T>(query, cancellationToken);
+        // Importante: o segundo argumento posicional de QueryAsync do Dapper é
+        // `param` (não o CancellationToken). Passar o token direto fazia o Dapper
+        // tentar materializá-lo como parâmetro SQL e falhar com
+        // "The member None of type System.Threading.CancellationToken cannot be used".
+        var command = new CommandDefinition(query, cancellationToken: cancellationToken);
+        return await _conn.QueryAsync<T>(command);
     }
 
     public async Task<T> NamedQuerySingleAsync<T>(string name, object args, CancellationToken cancellationToken) where T : new()

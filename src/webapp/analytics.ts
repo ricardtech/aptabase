@@ -7,7 +7,15 @@ const appKeys: { [host: string]: string } = {
   eu: "A-EU-2458276968",
 };
 
-const appKey = region ? appKeys[region] : isDevelopment ? devAppKey : undefined;
+// Em desenvolvimento o SDK envia para `https://localhost`, o que gera
+// ERR_SSL_PROTOCOL_ERROR no console. A telemetria de dev passa a ser opt-in.
+const devTelemetryEnabled = import.meta.env.VITE_APTABASE_DEV_TELEMETRY === "1";
+
+const appKey = region
+  ? appKeys[region]
+  : isDevelopment && devTelemetryEnabled
+    ? devAppKey
+    : undefined;
 
 export function initAnalytics() {
   if (!appKey) return;

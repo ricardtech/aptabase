@@ -1,4 +1,3 @@
-import { ErrorState } from "@components/ErrorState";
 import { LoadingState } from "@components/LoadingState";
 import { useLocalStorage } from "@hooks/use-localstorage";
 import { useQuery } from "@tanstack/react-query";
@@ -30,7 +29,7 @@ export function AppsProvider(props: Props) {
   const location = useLocation();
   const [buildMode, setBuildMode] = useLocalStorage<BuildMode>("buildmode", "release");
 
-  const { isLoading, isError, data, refetch } = useQuery({ queryKey: ["apps"], queryFn: listApps });
+  const { isLoading, isError, error, data, refetch } = useQuery({ queryKey: ["apps"], queryFn: listApps });
 
   const createAppAndRefresh = async (name: string): Promise<Application> => {
     const app = await createApp(name);
@@ -56,7 +55,13 @@ export function AppsProvider(props: Props) {
   };
 
   if (isLoading) return <LoadingState size="lg" color="primary" delay={0} />;
-  if (isError) return <ErrorState />;
+
+  // Se a lista de apps falhar (API fora, 5xx, sessão expirada), não derruba o
+  // console inteiro: o shell carrega com a lista vazia e cada página exibe seu
+  // próprio estado vazio/erro.
+  if (isError) {
+    console.error("Falha ao carregar a lista de aplicativos:", error);
+  }
 
   const switchBuildMode = (mode: BuildMode) => {
     setBuildMode(mode);
@@ -93,7 +98,9 @@ export function useCurrentApp() {
   const params = useParams();
   const appId = params.id || params.appId;
 
-  if (!appId) return undefined;
+  // Sem app na URL (ex.: logo após o login, em "/"), assume o primeiro app da
+  // lista para que o painel já abra com dados em vez de ficar em "Selecione um App".
+  if (!appId) return apps[0];
 
-  return apps.find((app) => app.id === appId);
+  return apps.find((app) => app.id === appId) ?? apps[0];
 }

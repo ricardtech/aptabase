@@ -1,139 +1,251 @@
-import React, { useState, useEffect } from 'react';
-import { Filter, RefreshCw, Calendar, ArrowUpRight, Cpu, Globe, Database, HardDrive, Zap } from 'lucide-react';
-import { useApps, useCurrentApp } from '@features/apps';
+import { useMemo, useState } from 'react';
+import { Calendar, ChevronDown, Layers } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useCurrentApp } from '@features/apps';
+import { formatCompact, formatCountry, formatDuration } from './format';
+
+/* ------------------------------------------------------------------ */
+/* Tipos                                                               */
+/* ------------------------------------------------------------------ */
+
+type TopItem = { name?: string; Name?: string; value?: number; Value?: number };
+
+type KeyMetrics = {
+  current?: {
+    dailyUsers?: number;
+    sessions?: number;
+    events?: number;
+    durationSeconds?: number;
+    DailyUsers?: number;
+    Sessions?: number;
+    Events?: number;
+    DurationSeconds?: number;
+  } | null;
+};
+
+type Period = '24h' | '7d' | '30d' | 'all';
+type ResourceTab = 'eventos' | 'sistemas' | 'versoes' | 'paises' | 'dispositivos';
+
+const PERIOD_LABEL: Record<Period, string> = {
+  '24h': 'Últimas 24 horas',
+  '7d': 'Últimos 7 dias',
+  '30d': 'Últimos 30 dias',
+  all: 'Todo o período',
+};
+
+const TABS: { id: ResourceTab; label: string; endpoint: string; empty: string }[] = [
+  { id: 'eventos', label: 'Eventos', endpoint: 'top-events', empty: 'Nenhum evento no período.' },
+  { id: 'sistemas', label: 'Sistemas', endpoint: 'top-operatingsystems', empty: 'Nenhum sistema operacional no período.' },
+  { id: 'versoes', label: 'Versões', endpoint: 'top-appversions', empty: 'Nenhuma versão de app no período.' },
+  { id: 'paises', label: 'Países', endpoint: 'top-countries', empty: 'Nenhum país no período.' },
+  { id: 'dispositivos', label: 'Dispositivos', endpoint: 'top-devices', empty: 'Nenhum dispositivo no período.' },
+];
+
+function buildPeriodParams(period: Period): { startDate?: string; endDate?: string; granularity: string } {
+  const now = new Date();
+  const granularity = period === '24h' ? 'Hour' : 'Day';
+  if (period === 'all') return { granularity };
+
+  const hours: Record<Exclude<Period, 'all'>, number> = {
+    '24h': 24,
+    '7d': 24 * 7,
+    '30d': 24 * 30,
+  };
+  const start = new Date(now.getTime() - hours[period] * 60 * 60 * 1000);
+  return { startDate: start.toISOString(), endDate: now.toISOString(), granularity };
+}
+
+function displayName(tab: ResourceTab, raw: string): string {
+  if (!raw) return tab === 'dispositivos' ? 'Modelo desconhecido' : 'Desconhecido';
+  if (tab === 'paises') return formatCountry(raw);
+  return raw;
+}
+
+/* ------------------------------------------------------------------ */
+/* Página                                                              */
+/* ------------------------------------------------------------------ */
 
 export function UsagePage() {
-  const { apps } = useApps();
   const currentApp = useCurrentApp();
-  const [resourceTab, setResourceTab] = useState<'requests' | 'bandwidth' | 'compute' | 'realtime' | 'webhooks'>('requests');
-  const [timeRange, setTimeRange] = useState<'1m' | '15m' | '1h' | '1d'>('1h');
+  const [tab, setTab] = useState<ResourceTab>('eventos');
+  const [period, setPeriod] = useState<Period>('7d');
 
-  // Dados obtidos diretamente do fetch
-  const [topPaths, setTopPaths] = useState<any[]>([]);
-  const [statusCodes, setStatusCodes] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const params = useMemo(() => buildPeriodParams(period), [period]);
+  const baseQuery = useMemo(() => {
+    const query = new URLSearchParams();
+    if (currentApp?.id) query.set('appId', currentApp.id);
+    if (params.startDate) query.set('startDate', params.startDate);
+    if (params.endDate) query.set('endDate', params.endDate);
+    query.set('granularity', params.granularity);
+    return query.toString();
+  }, [currentApp?.id, params]);
 
-  useEffect(() => {
-    if (!currentApp?.id) return;
-    
-    setIsLoading(true);
-    
-    fetch(`/api/_stats/top-devices-detailed?appId=${currentApp.id}&granularity=hour&dateFrom=${new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()}&dateTo=${new Date().toISOString()}`)
-      .then(res => res.json())
-      .then(data => {
-        setTopPaths(data || []);
-        setIsLoading(false);
-      })
-      .catch(() => setIsLoading(false));
+  const activeTab = TABS.find((item) => item.id === tab) ?? TABS[0];
 
-    fetch(`/api/_stats/traffic-sources?appId=${currentApp.id}`)
-      .then(res => res.json())
-      .then(data => setStatusCodes(data || []))
-      .catch(() => setIsLoading(false));
-  }, [currentApp?.id]);
+  const { data: metrics } = useQuery<KeyMetrics | null>({
+    queryKey: ['usage-metrics', currentApp?.id, period],
+    queryFn: async () => {
+      const response = await fetch(`/api/_stats/metrics?${baseQuery}`);
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!currentApp?.id,
+  });
+
+  const { data: topItems, isLoading } = useQuery<TopItem[]>({
+    queryKey: ['usage-top', activeTab.endpoint, currentApp?.id, period],
+    queryFn: async () => {
+      const response = await fetch(`/api/_stats/${activeTab.endpoint}?${baseQuery}`);
+      if (!response.ok) return [];
+      const rows = await response.json();
+      return Array.isArray(rows) ? rows : [];
+    },
+    enabled: !!currentApp?.id,
+  });
 
   if (!currentApp?.id) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-[#9ca3af]">Selecionando um aplicativo para ver usage...</p>
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <p className="text-sm text-[#9ca3af]">Selecione um aplicativo para ver o uso.</p>
       </div>
     );
   }
 
-  const paths = topPaths || [];
-  const codes = statusCodes || [];
+  const current = metrics?.current ?? {};
+  const totals = {
+    users: Number(current.dailyUsers ?? current.DailyUsers ?? 0),
+    sessions: Number(current.sessions ?? current.Sessions ?? 0),
+    events: Number(current.events ?? current.Events ?? 0),
+    duration: Number(current.durationSeconds ?? current.DurationSeconds ?? 0),
+  };
+
+  const items = (topItems ?? [])
+    .map((item) => ({
+      name: String(item.name ?? item.Name ?? ''),
+      value: Number(item.value ?? item.Value ?? 0),
+    }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10);
+
+  const maxValue = items.reduce((max, item) => Math.max(max, item.value), 0) || 1;
+
+  const summary = [
+    { label: 'Usuários', value: formatCompact(totals.users) },
+    { label: 'Sessões', value: formatCompact(totals.sessions) },
+    { label: 'Eventos', value: formatCompact(totals.events) },
+    { label: 'Duração média', value: formatDuration(totals.duration) },
+  ];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Cabeçalho */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Usage</h1>
-          <p className="text-sm text-[#9ca3af] mt-1">API request volume and breakdowns.</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight">Uso</h1>
+          <p className="text-sm text-[#9ca3af] mt-1">
+            Detalhamento de eventos, plataformas e audiência de {currentApp.name}.
+          </p>
         </div>
 
-        <div className="flex items-center space-x-2 bg-[#0c0e15] p-1.5 rounded-xl border border-[#1b1e29]">
-          <button className="flex items-center space-x-1.5 text-xs font-medium text-[#9ca3af] hover:text-white px-3 py-1.5 rounded-lg transition">
-            <Filter className="w-3.5 h-3.5" />
-            <span>Filters</span>
-          </button>
-          <div className="w-[1px] h-4 bg-[#232736]" />
-          <button onClick={() => setTimeRange('1m')} className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${timeRange === '1m' ? 'bg-[#1f2433] text-white' : 'text-[#9ca3af] hover:text-white'}`}>
-            1m
-          </button>
-          <button onClick={() => setTimeRange('15m')} className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${timeRange === '15m' ? 'bg-[#1f2433] text-white' : 'text-[#9ca3af] hover:text-white'}`}>
-            15m
-          </button>
-          <button onClick={() => setTimeRange('1h')} className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${timeRange === '1h' ? 'bg-[#1f2433] text-white' : 'text-[#9ca3af] hover:text-white'}`}>
-            1h
-          </button>
-          <button onClick={() => setTimeRange('1d')} className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${timeRange === '1d' ? 'bg-[#1f2433] text-white' : 'text-[#9ca3af] hover:text-white'}`}>
-            1d
-          </button>
-          <div className="w-[1px] h-4 bg-[#232736]" />
-          <button className="p-1.5 text-[#9ca3af] hover:text-white rounded-lg transition">
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
+        <div className="relative self-start md:self-auto">
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as Period)}
+            aria-label="Período"
+            className="w-full md:w-auto bg-[#0c0e15] border border-[#232736] text-white text-xs font-medium rounded-lg pl-9 pr-8 py-2.5 focus:outline-none focus:border-[#f02e65] appearance-none cursor-pointer"
+          >
+            {(Object.keys(PERIOD_LABEL) as Period[]).map((key) => (
+              <option key={key} value={key}>
+                {PERIOD_LABEL[key]}
+              </option>
+            ))}
+          </select>
+          <Calendar className="absolute left-3 top-3 w-3.5 h-3.5 text-[#9ca3af] pointer-events-none" />
+          <ChevronDown className="absolute right-2.5 top-3 w-3.5 h-3.5 text-[#9ca3af] pointer-events-none" />
         </div>
       </div>
 
-      <div className="flex border-b border-[#1b1e29] space-x-8 overflow-x-auto">
-        <button onClick={() => setResourceTab('requests')} className={`pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${resourceTab === 'requests' ? 'border-[#f02e65] text-white' : 'border-transparent text-[#9ca3af] hover:text-white'}`}>
-          Requests
-        </button>
-        <button onClick={() => setResourceTab('bandwidth')} className={`pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${resourceTab === 'bandwidth' ? 'border-[#f02e65] text-white' : 'border-transparent text-[#9ca3af] hover:text-white'}`}>
-          Bandwidth
-        </button>
-        <button onClick={() => setResourceTab('compute')} className={`pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${resourceTab === 'compute' ? 'border-[#f02e65] text-white' : 'border-transparent text-[#9ca3af] hover:text-white'}`}>
-          Compute
-        </button>
-        <button onClick={() => setResourceTab('realtime')} className={`pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${resourceTab === 'realtime' ? 'border-[#f02e65] text-white' : 'border-transparent text-[#9ca3af] hover:text-white'}`}>
-          Realtime
-        </button>
-        <button onClick={() => setResourceTab('webhooks')} className={`pb-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${resourceTab === 'webhooks' ? 'border-[#f02e65] text-white' : 'border-transparent text-[#9ca3af] hover:text-white'}`}>
-          Webhooks
-        </button>
-      </div>
-
-      <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-6 space-y-6">
-        <h2 className="text-lg font-bold text-white capitalize">{resourceTab} over time</h2>
-        <div className="flex items-baseline space-x-3 mt-1">
-          <span className="text-3xl font-extrabold text-white">0</span>
-          <span className="text-sm font-medium text-[#9ca3af]">{resourceTab}</span>
-          <span className="text-xs text-[#6b7280]">0% vs previous period</span>
-        </div>
-        <div className="h-80 w-full bg-[#08090e] rounded-xl border border-[#1b1e29] relative flex flex-col justify-between p-4 overflow-hidden">
-          <div className="absolute inset-0 flex flex-col justify-between p-4 pointer-events-none opacity-20">
-            <div className="border-b border-[#232736] w-full" />
-            <div className="border-b border-[#232736] w-full" />
-            <div className="border-b border-[#232736] w-full" />
-            <div className="border-b border-[#232736] w-full" />
+      {/* Resumo */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {summary.map((item) => (
+          <div key={item.label} className="bg-[#0c0e15] rounded-xl border border-[#1b1e29] px-4 py-3">
+            <span className="block text-[11px] uppercase tracking-wide text-[#6b7280]">{item.label}</span>
+            <span className="mt-1 block text-xl font-bold text-white">{item.value}</span>
           </div>
-          <div className="text-xs font-mono text-[#6b7280] z-10">1</div>
-          <div className="absolute inset-x-0 bottom-12 h-[2px] bg-gradient-to-r from-transparent via-[#f02e65] to-transparent" />
-          <div className="flex justify-between text-[11px] font-mono text-[#6b7280] z-10 pt-2 border-t border-[#1b1e29]">
-            <span>16:00</span><span>20:00</span><span>5 Dec</span><span>04:00</span><span>08:00</span><span>12:00</span><span>16:00</span>
-          </div>
-        </div>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-6">
-          <h3 className="text-sm font-bold text-white mb-4">Top paths</h3>
-          {isLoading ? (<p className="text-center py-8 text-xs text-[#6b7280]">Carregando dados de caminhos...</p>) : paths.length > 0 ? (
-            <ul className="text-sm text-[#9ca3af] space-y-1">
-              {(() => { const items = []; for (let i = 0; i < Math.min(paths.length, 5); i++) { items.push(<li key={i} className="flex justify-between"><span className="truncate">{paths[i].name}</span><span className="text-right">{paths[i].value}</span></li>); } return items; })()}
-            </ul>
-          ) : (<p className="text-center py-8 text-xs text-[#6b7280]">Nenhum dado de solicitação disponível para este período.</p>)}
-        </div>
-        <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-6">
-          <h3 className="text-sm font-bold text-white mb-4">Status codes</h3>
-          {isLoading ? (<p className="text-center py-8 text-xs text-[#6b7280]">Carregando dados de códigos...</p>) : codes.length > 0 ? (
-            <ul className="text-sm text-[#9ca3af] space-y-1">
-              {(() => { const items = []; for (let i = 0; i < Math.min(codes.length, 5); i++) { items.push(<li key={i} className="flex justify-between"><span>{codes[i].code}</span><span className="text-right">{codes[i].value}</span></li>); } return items; })()}
-            </ul>
-          ) : (<p className="text-center py-8 text-xs text-[#6b7280]">Nenhum dado de código de status disponível para este período.</p>)}
-        </div>
+      {/* Abas */}
+      <div
+        role="tablist"
+        aria-label="Dimensão de uso"
+        className="flex gap-1 overflow-x-auto border-b border-[#1b1e29] pb-px"
+      >
+        {TABS.map((item) => {
+          const active = item.id === tab;
+          return (
+            <button
+              key={item.id}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.id)}
+              className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+                active
+                  ? 'border-[#f02e65] text-white'
+                  : 'border-transparent text-[#9ca3af] hover:text-white'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
       </div>
+
+      {/* Ranking */}
+      <div className="bg-[#0c0e15] rounded-2xl border border-[#1b1e29] p-4 sm:p-6">
+        <div className="mb-4 flex items-center gap-2">
+          <Layers className="w-4 h-4 text-[#f02e65] shrink-0" />
+          <h2 className="text-sm font-bold text-white">
+            Top {activeTab.label.toLowerCase()}
+          </h2>
+        </div>
+
+        {isLoading ? (
+          <p className="py-10 text-center text-xs text-[#6b7280]">Carregando dados...</p>
+        ) : items.length === 0 ? (
+          <p className="py-10 text-center text-xs text-[#6b7280]">{activeTab.empty}</p>
+        ) : (
+          <ul className="space-y-2">
+            {items.map((item, index) => (
+              <li key={`${item.name}-${index}`} className="flex items-center gap-3">
+                <span className="w-5 shrink-0 text-right text-[11px] font-mono text-[#6b7280]">
+                  {index + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-xs text-white">
+                      {displayName(tab, item.name)}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-[#9ca3af]">
+                      {formatCompact(item.value)}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#151721]">
+                    <div
+                      className="h-full rounded-full bg-[#f02e65]"
+                      style={{ width: `${Math.max(3, (item.value / maxValue) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <p className="text-[11px] text-[#6b7280]">
+        Valores agregados a partir dos eventos recebidos pelo aplicativo no período selecionado.
+      </p>
     </div>
   );
 }
