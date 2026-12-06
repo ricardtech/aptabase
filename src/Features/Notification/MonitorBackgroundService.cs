@@ -126,7 +126,9 @@ public class MonitorBackgroundService(
 
     private sealed record MonitorRow(
         long Id, string Name, string Kind, string Target,
-        double Threshold, bool Enabled, bool AlertWhatsGo, bool AlertTelegram);
+        double Threshold, int IntervalSeconds, bool Enabled,
+        string LastStatus, DateTime LastCheckedAt, string LastError,
+        bool AlertWhatsGo, bool AlertTelegram, DateTime CreatedAt, DateTime UpdatedAt);
 
     private sealed record GlobalAlertRow(
         string? WhatsGoUrl, string? WhatsGoInstance, string? WhatsGoToken,
