@@ -14,9 +14,11 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
   - **Visão Global (`Início` / `/`) e `Análise` (`/:id/analytics`)**: atualização automática a cada **30s** (alinhada ao ciclo de 30s do `BandwidthFlushService`).
   - **`Atividade` (`/:id/activity`)**: atualização automática a cada **15s**.
   - **`Monitores` (`/:id/monitors`)**: atualização automática a cada **60s**.
+- **Sessões em `Atividade` enriquecidas ([`StatsController.cs`](src/Features/Stats/StatsController.cs), [`live_sessions__v1.liquid`](etc/clickhouse/queries/live_sessions__v1.liquid), [`ActivityPage.tsx`](src/webapp/features/appwrite/ActivityPage.tsx))**: exibe usuário completo (username/e-mail ou `session.id`) em todos os apps, dispositivo (`deviceModel`), localização completa (`região, país`), IPv4/IPv6 e DNS conectada nos apps de streaming, com clique direto para a timeline da sessão.
+- **Monitores HTTP/DNS tolerantes a auth ([`MonitorBackgroundService.cs`](src/Features/Notification/MonitorBackgroundService.cs))**: respostas `2xx`, `3xx`, `401` e `403` são tratadas como online (`ok`), evitando falsos alertas ao monitorar DNS de streaming.
 
 ### 📊 Métricas de Código
-- **Total**: **32.586 linhas** de código em **386 arquivos-fonte** (`161` `.cs` · `184` `.tsx` · `37` `.ts` · `4` `.css`).
+- **Total**: **32.679 linhas** de código em **386 arquivos-fonte** (`161` `.cs` · `184` `.tsx` · `37` `.ts` · `4` `.css`).
 
 ---
 

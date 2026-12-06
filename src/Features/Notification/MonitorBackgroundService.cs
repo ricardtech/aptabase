@@ -103,9 +103,14 @@ public class MonitorBackgroundService(
             using var client = httpClientFactory.CreateClient();
             client.Timeout = TimeSpan.FromSeconds(10);
             var response = await client.GetAsync(url, ct);
-            return response.IsSuccessStatusCode
-                ? ("ok", $"HTTP {(int)response.StatusCode}")
-                : ("falha", $"HTTP {(int)response.StatusCode}");
+            var code = (int)response.StatusCode;
+            // 2xx, 3xx, 401 e 403 indicam que o servidor/DNS está online e respondendo (comum em painéis/DNS IPTV).
+            var isOnline = response.IsSuccessStatusCode
+                || response.StatusCode == System.Net.HttpStatusCode.Unauthorized
+                || response.StatusCode == System.Net.HttpStatusCode.Forbidden;
+            return isOnline
+                ? ("ok", $"HTTP {code}")
+                : ("falha", $"HTTP {code}");
         }
         catch (Exception ex)
         {

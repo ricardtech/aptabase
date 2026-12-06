@@ -1175,6 +1175,7 @@ A versão **v3.0.0** consolida o novo console no padrão visual **Appwrite** man
 - **Tooltip Interativo e Auto-Refresh (`v3.0.2`)**:
   - O gráfico SVG `ActivityChart` (`AnalyticsPage.tsx`) possui tooltip interativo no hover mostrando horário, **Entrada**, **Saída**, **Total** e requisições no modo Banda (ou **Eventos** e **Sessões** no modo Atividade).
   - Atualização automática via TanStack Query (`refetchIntervalInBackground: false`): **30s** no `Início` (`/`) e `Análise` (`/:id/analytics`), **15s** em `Atividade` (`/:id/activity`) e **60s** em `Monitores` (`/:id/monitors`).
+  - `Atividade` (`ActivityPage.tsx` + `StatsController.cs` + `live_sessions__v1.liquid`) exibe usuário completo (e-mail/username ou `session.id`), dispositivo, região/país, IPv4/IPv6 em todos os apps e DNS conectada nos apps de streaming; `MonitorBackgroundService.CheckHttpAsync` aceita `2xx`/`3xx`/`401`/`403` como online.
 
 ---
 
@@ -1184,11 +1185,11 @@ Medidas em 06/12/2026 para a **v3.0.2** (repositório completo, excluindo `node_
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
-| `.cs` (servidor + testes) | 161 | 14.144 |
-| `.tsx` (componentes React) | 184 | 15.593 |
+| `.cs` (servidor + testes) | 161 | 14.193 |
+| `.tsx` (componentes React) | 184 | 15.637 |
 | `.ts` (TypeScript) | 37 | 2.574 |
 | `.css` | 4 | 275 |
-| **Total (código-fonte)** | **386** | **32.586** |
+| **Total (código-fonte)** | **386** | **32.679** |
 | `.liquid` (queries) | 23 | 592 |
 | `.sql` (migrations) | 8 | 122 |
 | `.md` (documentação) | 63 | 9.117 |

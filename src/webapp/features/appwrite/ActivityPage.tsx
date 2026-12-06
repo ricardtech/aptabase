@@ -1,7 +1,9 @@
-import { Activity as ActivityIcon, Clock, Globe, MonitorSmartphone } from 'lucide-react';
+import { Activity as ActivityIcon, Clock, Globe, MonitorSmartphone, Network, Server, Smartphone } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { useCurrentApp } from '@features/apps';
-import { formatDateTime, formatDuration } from './format';
+import { hasStreamingTelemetry } from '../analytics/dashboard/sports-classifier';
+import { formatCountry, formatDateTime, formatDuration } from './format';
 
 type LiveSession = {
   id?: string;
@@ -14,6 +16,9 @@ type LiveSession = {
   osName?: string;
   osVersion?: string;
   deviceModel?: string;
+  clientIp?: string | null;
+  dnsHost?: string | null;
+  userName?: string | null;
 };
 
 export function ActivityPage() {
@@ -42,6 +47,7 @@ export function ActivityPage() {
   }
 
   const sessions = recentSessions ?? [];
+  const isStreamingApp = hasStreamingTelemetry(currentApp.name);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -76,51 +82,89 @@ export function ActivityPage() {
             </p>
           </div>
         ) : (
-          <ul className="max-h-[32rem] divide-y divide-[#232736] overflow-y-auto">
-            {sessions.map((session, index) => (
-              <li
-                key={session.id ?? index}
-                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#1f2433] font-mono text-[11px] font-bold text-white">
-                    {session.id?.substring(0, 6) || '—'}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-white">
-                      Versão {session.appVersion || 'não informada'}
-                    </p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#9ca3af]">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3 shrink-0" />
-                        {formatDateTime(session.startedAt)}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MonitorSmartphone className="h-3 w-3 shrink-0" />
-                        {session.osName
-                          ? `${session.osName}${session.osVersion ? ` ${session.osVersion}` : ''}`
-                          : 'Sistema desconhecido'}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Globe className="h-3 w-3 shrink-0" />
-                        {session.countryCode || '—'}
-                      </span>
-                    </p>
-                  </div>
-                </div>
+          <ul className="max-h-[36rem] divide-y divide-[#232736] overflow-y-auto">
+            {sessions.map((session, index) => {
+              const displayUser = session.userName || session.id || 'Usuário anônimo';
+              const initials = displayUser.slice(0, 2).toUpperCase();
+              const locationLabel = [
+                session.regionName,
+                session.countryCode ? formatCountry(session.countryCode) : null,
+              ]
+                .filter(Boolean)
+                .join(', ');
 
-                <div className="flex items-center gap-4 pl-12 text-right sm:pl-0">
-                  <div>
-                    <p className="text-xs font-medium text-white">
-                      {session.eventsCount ?? 0} eventos
-                    </p>
-                    <p className="text-[10px] text-[#6b7280]">
-                      {formatDuration(session.duration)}
-                    </p>
-                  </div>
-                </div>
-              </li>
-            ))}
+              return (
+                <li key={session.id ?? index}>
+                  <Link
+                    to={`/${currentApp.id}/live/${encodeURIComponent(session.id || '')}`}
+                    className="flex flex-col gap-2 px-4 py-3.5 hover:bg-[#151721]/60 transition sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#1f2433] font-mono text-xs font-bold text-[#f02e65]">
+                        {initials}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-semibold text-white">
+                            {displayUser}
+                          </p>
+                          {session.appVersion && (
+                            <span className="rounded bg-[#151721] px-1.5 py-0.5 text-[10px] font-medium text-[#9ca3af] border border-[#232736]">
+                              v{session.appVersion}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#9ca3af]">
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3 shrink-0" />
+                            {formatDateTime(session.startedAt)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MonitorSmartphone className="h-3 w-3 shrink-0" />
+                            {session.osName
+                              ? `${session.osName}${session.osVersion ? ` ${session.osVersion}` : ''}`
+                              : 'Sistema desconhecido'}
+                          </span>
+                          {session.deviceModel && (
+                            <span className="flex items-center gap-1">
+                              <Smartphone className="h-3 w-3 shrink-0" />
+                              {session.deviceModel}
+                            </span>
+                          )}
+                          <span className="flex items-center gap-1">
+                            <Globe className="h-3 w-3 shrink-0" />
+                            {locationLabel || '—'}
+                          </span>
+                          {session.clientIp && (
+                            <span className="flex items-center gap-1 font-mono text-white/80">
+                              <Network className="h-3 w-3 shrink-0 text-[#4ade80]" />
+                              {session.clientIp}
+                            </span>
+                          )}
+                          {isStreamingApp && session.dnsHost && (
+                            <span className="flex items-center gap-1 font-mono text-white/80">
+                              <Server className="h-3 w-3 shrink-0 text-[#f02e65]" />
+                              {session.dnsHost}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 pl-13 text-right sm:pl-0">
+                      <div>
+                        <p className="text-xs font-medium text-white">
+                          {session.eventsCount ?? 0} eventos
+                        </p>
+                        <p className="text-[10px] text-[#6b7280]">
+                          {formatDuration(session.duration)}
+                        </p>
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

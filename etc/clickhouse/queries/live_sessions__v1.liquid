@@ -7,7 +7,8 @@ SELECT session_id as Id,
        argMaxMerge(region_name) as RegionName,
        argMaxMerge(os_name) as OsName,
        argMaxMerge(os_version) as OsVersion,
-       argMaxMerge(device_model) as DeviceModel
+       argMaxMerge(device_model) as DeviceModel,
+       groupArrayMerge(events_string_props) as EventsStringProps
 FROM sessions_live_v1
 WHERE app_id = '{{app_id}}'
 GROUP BY session_id

@@ -111,6 +111,11 @@ public record LiveRecentSession
     public string OsName { get; set; } = "";
     public string OsVersion { get; set; } = "";
     public string DeviceModel { get; set; } = "";
+    public string? ClientIp { get; set; }
+    public string? DnsHost { get; set; }
+    public string? UserName { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string[] EventsStringProps { get; set; } = Array.Empty<string>();
 }
 
 public record SessionTimeline
@@ -462,11 +467,50 @@ public class StatsController : Controller
     {
         var query = body.Parse();
 
-        var rows = await _queryClient.NamedQueryAsync<LiveRecentSession>("live_sessions__v1", new {
+        var rows = (await _queryClient.NamedQueryAsync<LiveRecentSession>("live_sessions__v1", new {
             app_id = query.AppId,
-        }, cancellationToken);
+        }, cancellationToken)).ToList();
+
+        foreach (var row in rows)
+        {
+            EnrichLiveSessionMetadata(row);
+        }
 
         return Ok(rows);
+    }
+
+    private static void EnrichLiveSessionMetadata(LiveRecentSession row)
+    {
+        if (row.EventsStringProps == null || row.EventsStringProps.Length == 0) return;
+
+        foreach (var raw in row.EventsStringProps)
+        {
+            if (string.IsNullOrWhiteSpace(raw) || raw == "{}") continue;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(raw);
+                if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind != System.Text.Json.JsonValueKind.String) continue;
+                    var val = prop.Value.GetString()?.Trim();
+                    if (string.IsNullOrEmpty(val)) continue;
+
+                    var key = prop.Name.Trim().ToLowerInvariant();
+                    if (key is "ip do cliente" or "ip" or "client_ip" or "ipv4" or "ipv6")
+                        row.ClientIp = val;
+                    else if (key is "dns" or "servidor" or "host" or "hostname" or "server_url" or "url_servidor")
+                        row.DnsHost = val;
+                    else if (key is "usuário" or "usuario" or "username" or "user" or "email" or "e-mail" or "user_email" or "user_id" or "login" or "conta")
+                        row.UserName = val;
+                }
+            }
+            catch
+            {
+                // Ignora props malformadas individuais sem afetar a listagem
+            }
+        }
     }
 
     [HttpGet("/api/_stats/live-session-details")]
