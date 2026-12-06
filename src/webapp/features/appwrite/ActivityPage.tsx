@@ -29,6 +29,8 @@ export function ActivityPage() {
       return Array.isArray(rows) ? rows : [];
     },
     enabled: !!currentApp?.id,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
   });
 
   if (!currentApp?.id) {

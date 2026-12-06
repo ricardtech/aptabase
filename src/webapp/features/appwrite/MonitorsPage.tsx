@@ -39,6 +39,8 @@ export function MonitorsPage() {
       return { monitors: Array.isArray(monitors) ? monitors : [], forbidden: false };
     },
     enabled: !!currentApp?.id,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
 
   const monitors = data?.monitors ?? [];

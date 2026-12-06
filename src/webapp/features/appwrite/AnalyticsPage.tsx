@@ -218,6 +218,8 @@ export function AnalyticsPage() {
       };
     },
     enabled: targetAppIds.length > 0,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   const { data: periodic, isLoading: loadingPeriodic } = useQuery<
@@ -251,6 +253,8 @@ export function AnalyticsPage() {
       );
     },
     enabled: targetAppIds.length > 0,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   const { data: topCountries } = useQuery<{ name: string; value: number }[]>({
@@ -281,6 +285,8 @@ export function AnalyticsPage() {
         .slice(0, 6);
     },
     enabled: targetAppIds.length > 0,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   const { data: liveSessionsCount } = useQuery<number>({
@@ -297,6 +303,8 @@ export function AnalyticsPage() {
       return counts.reduce((sum, n) => sum + n, 0);
     },
     enabled: targetAppIds.length > 0,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   const { data: bandwidth } = useQuery<BandwidthSummary | null>({
@@ -311,6 +319,8 @@ export function AnalyticsPage() {
       return response.json();
     },
     enabled: isGlobalView || !!currentApp?.id,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   if (!isGlobalView && !currentApp?.id) {
@@ -518,7 +528,7 @@ export function AnalyticsPage() {
                 Aguardando tráfego de API para exibir o consumo de banda por hora.
               </div>
             ) : (
-              <ActivityChart data={bandwidthSeries} period={period} formatValue={formatBytes} />
+              <ActivityChart data={bandwidthSeries} period={period} formatValue={formatBytes} mode="bandwidth" />
             )
           ) : loadingPeriodic ? (
             <div className="h-48 sm:h-64 flex items-center justify-center text-xs text-[#6b7280]">
@@ -720,11 +730,14 @@ function ActivityChart({
   data,
   period,
   formatValue = formatCompact,
+  mode = 'activity',
 }: {
   data: { period: string; users: number; sessions: number; events: number }[];
   period: Period;
   formatValue?: (value: number) => string;
+  mode?: 'bandwidth' | 'activity';
 }) {
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const width = 640;
   const height = 220;
   const padding = { top: 10, right: 8, bottom: 24, left: 40 };
@@ -733,10 +746,15 @@ function ActivityChart({
   const innerWidth = width - padding.left - padding.right;
   const innerHeight = height - padding.top - padding.bottom;
 
-  const pointFor = (index: number, value: number) => {
+  const coordFor = (index: number, value: number) => {
     const x =
       padding.left + (data.length === 1 ? innerWidth / 2 : (index / (data.length - 1)) * innerWidth);
     const y = padding.top + innerHeight - (value / maxValue) * innerHeight;
+    return { x, y };
+  };
+
+  const pointFor = (index: number, value: number) => {
+    const { x, y } = coordFor(index, value);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   };
 
@@ -747,52 +765,144 @@ function ActivityChart({
     (value, index, list) => list.indexOf(value) === index
   );
 
+  const handleMouseMove = (event: React.MouseEvent<SVGSVGElement>) => {
+    if (data.length === 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((event.clientX - rect.left) / rect.width) * width;
+    const clamped = Math.max(padding.left, Math.min(width - padding.right, svgX));
+    if (data.length === 1) {
+      setHoverIndex(0);
+      return;
+    }
+    const ratio = (clamped - padding.left) / innerWidth;
+    const idx = Math.max(0, Math.min(data.length - 1, Math.round(ratio * (data.length - 1))));
+    setHoverIndex(idx);
+  };
+
+  const hovered = hoverIndex !== null ? data[hoverIndex] : null;
+  const hoverX = hoverIndex !== null ? coordFor(hoverIndex, 0).x : 0;
+  const hoverSessionCoord = hoverIndex !== null && hovered ? coordFor(hoverIndex, hovered.sessions) : null;
+  const hoverEventCoord = hoverIndex !== null && hovered ? coordFor(hoverIndex, hovered.events) : null;
+
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="w-full h-48 sm:h-64"
-      role="img"
-      aria-label="Gráfico de eventos e sessões ao longo do tempo"
-    >
-      {[0, 0.5, 1].map((ratio) => {
-        const y = padding.top + innerHeight * ratio;
-        return (
-          <g key={ratio}>
+    <div className="relative">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full h-48 sm:h-64 cursor-crosshair"
+        role="img"
+        aria-label="Gráfico de eventos e sessões ao longo do tempo"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setHoverIndex(null)}
+      >
+        {[0, 0.5, 1].map((ratio) => {
+          const y = padding.top + innerHeight * ratio;
+          return (
+            <g key={ratio}>
+              <line
+                x1={padding.left}
+                x2={width - padding.right}
+                y1={y}
+                y2={y}
+                stroke="#1b1e29"
+                strokeWidth="1"
+              />
+              <text x={4} y={y + 3} fill="#6b7280" fontSize="9">
+                {formatValue(Math.round(maxValue * (1 - ratio)))}
+              </text>
+            </g>
+          );
+        })}
+
+        <polyline points={sessionsPoints} fill="none" stroke="#4ade80" strokeWidth="1.8" />
+        <polyline points={eventsPoints} fill="none" stroke="#f02e65" strokeWidth="2.2" />
+
+        {hoverIndex !== null && hovered && hoverSessionCoord && hoverEventCoord && (
+          <g>
             <line
-              x1={padding.left}
-              x2={width - padding.right}
-              y1={y}
-              y2={y}
-              stroke="#1b1e29"
+              x1={hoverX}
+              x2={hoverX}
+              y1={padding.top}
+              y2={padding.top + innerHeight}
+              stroke="#4b5563"
+              strokeDasharray="3 3"
               strokeWidth="1"
             />
-            <text x={4} y={y + 3} fill="#6b7280" fontSize="9">
-              {formatValue(Math.round(maxValue * (1 - ratio)))}
-            </text>
+            <circle cx={hoverSessionCoord.x} cy={hoverSessionCoord.y} r="4" fill="#4ade80" stroke="#0c0e15" strokeWidth="1.5" />
+            <circle cx={hoverEventCoord.x} cy={hoverEventCoord.y} r="4" fill="#f02e65" stroke="#0c0e15" strokeWidth="1.5" />
           </g>
-        );
-      })}
+        )}
 
-      <polyline points={sessionsPoints} fill="none" stroke="#4ade80" strokeWidth="1.8" />
-      <polyline points={eventsPoints} fill="none" stroke="#f02e65" strokeWidth="2.2" />
+        {labelIndexes.map((index) => {
+          const x =
+            padding.left +
+            (data.length === 1 ? innerWidth / 2 : (index / (data.length - 1)) * innerWidth);
+          return (
+            <text
+              key={index}
+              x={x}
+              y={height - 6}
+              fill="#6b7280"
+              fontSize="9"
+              textAnchor={index === 0 ? 'start' : index === data.length - 1 ? 'end' : 'middle'}
+            >
+              {formatPeriodLabel(data[index].period, period)}
+            </text>
+          );
+        })}
+      </svg>
 
-      {labelIndexes.map((index) => {
-        const x =
-          padding.left +
-          (data.length === 1 ? innerWidth / 2 : (index / (data.length - 1)) * innerWidth);
-        return (
-          <text
-            key={index}
-            x={x}
-            y={height - 6}
-            fill="#6b7280"
-            fontSize="9"
-            textAnchor={index === 0 ? 'start' : index === data.length - 1 ? 'end' : 'middle'}
-          >
-            {formatPeriodLabel(data[index].period, period)}
-          </text>
-        );
-      })}
-    </svg>
+      {hoverIndex !== null && hovered && (
+        <div
+          className="pointer-events-none absolute top-2 z-10 rounded-xl border border-[#232736] bg-[#151721]/95 px-3 py-2 text-[11px] shadow-xl backdrop-blur"
+          style={{
+            left: `${Math.min(72, Math.max(8, (hoverX / width) * 100))}%`,
+            transform: hoverX / width > 0.65 ? 'translateX(-85%)' : 'translateX(8px)',
+          }}
+        >
+          <p className="font-semibold text-white mb-1">{formatPeriodLabel(hovered.period, period)}</p>
+          {mode === 'bandwidth' ? (
+            <div className="space-y-0.5">
+              <p className="flex items-center justify-between gap-4 text-[#9ca3af]">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
+                  Entrada
+                </span>
+                <span className="font-medium text-white">{formatValue(hovered.sessions)}</span>
+              </p>
+              <p className="flex items-center justify-between gap-4 text-[#9ca3af]">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f02e65]" />
+                  Saída
+                </span>
+                <span className="font-medium text-white">{formatValue(hovered.events)}</span>
+              </p>
+              <div className="border-t border-[#232736] pt-1 mt-1 flex items-center justify-between gap-4">
+                <span className="text-[#9ca3af]">Total</span>
+                <span className="font-bold text-white">{formatValue(hovered.sessions + hovered.events)}</span>
+              </div>
+              <p className="text-[10px] text-[#6b7280] text-right">{formatCompact(hovered.users)} reqs</p>
+            </div>
+          ) : (
+            <div className="space-y-0.5">
+              <p className="flex items-center justify-between gap-4 text-[#9ca3af]">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f02e65]" />
+                  Eventos
+                </span>
+                <span className="font-medium text-white">{formatValue(hovered.events)}</span>
+              </p>
+              <p className="flex items-center justify-between gap-4 text-[#9ca3af]">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]" />
+                  Sessões
+                </span>
+                <span className="font-medium text-white">{formatValue(hovered.sessions)}</span>
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

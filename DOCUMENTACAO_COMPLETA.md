@@ -1172,20 +1172,23 @@ A versão **v3.0.0** consolida o novo console no padrão visual **Appwrite** man
   - **Perfil Web / Sites (`web`)**: `Visitantes únicos`, `Visitas`, `Pageviews / Eventos`, `Fontes de tráfego (Canais / Origens)`, `Páginas & Eventos Web`, `Consumo de Banda na API`, `Tecnologia` e `Localizações`.
 - `WebInstallGuide.tsx` gera a `<script>` tag autohospedada enviando `page_view`, `page_exit` (`keepalive: true` + `App-Key`), `Referrer`, `Página`, `Hostname`, `Título`, `Resolução`, parâmetros UTM e `window.aptabaseTrack(nome, props)`.
 - Todos os 18 ícones de frameworks em `frameworks.ts` agora são servidos localmente a partir de `src/webapp/public/tools/*.svg`.
+- **Tooltip Interativo e Auto-Refresh (`v3.0.2`)**:
+  - O gráfico SVG `ActivityChart` (`AnalyticsPage.tsx`) possui tooltip interativo no hover mostrando horário, **Entrada**, **Saída**, **Total** e requisições no modo Banda (ou **Eventos** e **Sessões** no modo Atividade).
+  - Atualização automática via TanStack Query (`refetchIntervalInBackground: false`): **30s** no `Início` (`/`) e `Análise` (`/:id/analytics`), **15s** em `Atividade` (`/:id/activity`) e **60s** em `Monitores` (`/:id/monitors`).
 
 ---
 
 ## Apêndice — Métricas Reais de Código
 
-Medidas em 06/12/2026 para a **v3.0.1** (repositório completo, excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
+Medidas em 06/12/2026 para a **v3.0.2** (repositório completo, excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
 | `.cs` (servidor + testes) | 161 | 14.144 |
-| `.tsx` (componentes React) | 184 | 15.479 |
+| `.tsx` (componentes React) | 184 | 15.593 |
 | `.ts` (TypeScript) | 37 | 2.574 |
 | `.css` | 4 | 275 |
-| **Total (código-fonte)** | **386** | **32.472** |
+| **Total (código-fonte)** | **386** | **32.586** |
 | `.liquid` (queries) | 23 | 592 |
 | `.sql` (migrations) | 8 | 122 |
 | `.md` (documentação) | 63 | 9.117 |

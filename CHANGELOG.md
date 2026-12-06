@@ -6,6 +6,20 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v3.0.2] - 06/12/2026
+
+### ✨ Melhorias de Observabilidade e UX
+- **Tooltip interativo no gráfico (`ActivityChart`)**: ao passar o mouse sobre a linha do tempo em [`AnalyticsPage.tsx`](src/webapp/features/appwrite/AnalyticsPage.tsx), exibe linha guia vertical, pontos destacados e card flutuante com horário, **Entrada**, **Saída**, **Total** e contagem de requisições (no modo Banda) ou **Eventos** e **Sessões** (no modo Atividade).
+- **Auto-refresh inteligente sem F5**: implementado `refetchInterval` com `refetchIntervalInBackground: false` (pausa automaticamente quando a aba está inativa):
+  - **Visão Global (`Início` / `/`) e `Análise` (`/:id/analytics`)**: atualização automática a cada **30s** (alinhada ao ciclo de 30s do `BandwidthFlushService`).
+  - **`Atividade` (`/:id/activity`)**: atualização automática a cada **15s**.
+  - **`Monitores` (`/:id/monitors`)**: atualização automática a cada **60s**.
+
+### 📊 Métricas de Código
+- **Total**: **32.586 linhas** de código em **386 arquivos-fonte** (`161` `.cs` · `184` `.tsx` · `37` `.ts` · `4` `.css`).
+
+---
+
 ## [v3.0.1] - 06/12/2026
 
 ### 🐛 Correções
