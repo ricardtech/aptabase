@@ -13,7 +13,7 @@ type Props = {
 export function SessionHeaderCard(props: Props) {
   const { eventsCount, startedAt, duration, appVersion, countryCode, osName, osVersion, regionName, deviceModel } =
     props.session;
-  const displayName = props.session.id;
+  const displayName = props.session.userName?.trim() || props.session.id;
 
   return (
     <div className="text-sm flex flex-col gap-1 p-2">

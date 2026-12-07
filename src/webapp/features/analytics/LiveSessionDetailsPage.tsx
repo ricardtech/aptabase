@@ -60,7 +60,7 @@ export function Component() {
   return (
     <Page title="Visualização ao Vivo">
       <div className="sticky top-0 z-30 flex flex-row justify-between items-center py-3 bg-background/95 backdrop-blur border-b border-border/40 mb-4 transition-all">
-        <PageHeading title="Linha do Tempo da Sessão" subtitle={sessionId} />
+        <PageHeading title="Linha do Tempo da Sessão" subtitle={data?.userName?.trim() || sessionId} />
         <Button variant="outline" className="shadow-sm hover:bg-accent flex items-center gap-1.5" onClick={handleBack}>
           <IconArrowLeft className="h-4 w-4" /> Voltar
         </Button>

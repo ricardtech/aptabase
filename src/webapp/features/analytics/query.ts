@@ -161,6 +161,7 @@ export type LiveRecentSession = {
   osName: string;
   osVersion: string;
   deviceModel?: string;
+  userName?: string | null;
 };
 
 export function liveRecentSessions(params: QueryParams): Promise<LiveRecentSession[]> {
@@ -172,6 +173,7 @@ export function historicalSessions(params: QueryParams): Promise<LiveRecentSessi
 }
 
 export type SessionTimeline = {
+  userName?: string | null;
   eventsName: string[];
   eventsTimestamp: string[];
   eventsStringProps: string[];

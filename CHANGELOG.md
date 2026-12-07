@@ -6,6 +6,18 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v3.0.4] - 07/12/2026
+
+### 🐛 Correções
+- **Nome do usuário em `Visualização ao Vivo` e `Linha do Tempo da Sessão` ([`StatsController.cs`](src/Features/Stats/StatsController.cs), [`SessionHeaderCard.tsx`](src/webapp/features/analytics/liveview/SessionHeaderCard.tsx), [`LiveSessionDetailsPage.tsx`](src/webapp/features/analytics/LiveSessionDetailsPage.tsx))**:
+  - Extraído o helper compartilhado `ExtractSessionMetadata` para preencher `UserName` também no endpoint `/api/_stats/live-session-details` (`SessionTimeline`).
+  - `SessionHeaderCard` e `LiveSessionDetailsPage` passaram a exibir `userName` (com fallback para `sessionId`) no título e subtítulo, mantendo o UUID apenas na rota interna para isolar cada sessão sem esconder quem é o usuário.
+
+### 📊 Métricas de Código
+- **Total**: **32.727 linhas** de código em **386 arquivos-fonte** (`161` `.cs` · `184` `.tsx` · `37` `.ts` · `4` `.css`).
+
+---
+
 ## [v3.0.3] - 06/12/2026
 
 ### 🐛 Correções

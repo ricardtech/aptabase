@@ -1180,19 +1180,22 @@ A versão **v3.0.0** consolida o novo console no padrão visual **Appwrite** man
 - **Correção em `Fontes de tráfego` (`v3.0.3`)**:
   - `AppAnalyticsPanels.tsx` passou a ler `name`/`Name` e `value`/`Value` retornados por `/api/_stats/traffic-sources`, corrigindo o fallback `0` na exibição de `Direto` e demais canais/origens em aplicativos Web.
 
+- **Nome do usuário em `Visualização ao Vivo` (`v3.0.4`)**:
+  - `StatsController.ExtractSessionMetadata` preenche `UserName` tanto em `LiveRecentSession` quanto em `SessionTimeline` (`/api/_stats/live-session-details`), e `SessionHeaderCard.tsx` / `LiveSessionDetailsPage.tsx` exibem `userName` com fallback para `sessionId`.
+
 ---
 
 ## Apêndice — Métricas Reais de Código
 
-Medidas em 06/12/2026 para a **v3.0.3** (repositório completo, excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
+Medidas em 07/12/2026 para a **v3.0.4** (repositório completo, excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
-| `.cs` (servidor + testes) | 161 | 14.193 |
+| `.cs` (servidor + testes) | 161 | 14.210 |
 | `.tsx` (componentes React) | 184 | 15.666 |
-| `.ts` (TypeScript) | 37 | 2.574 |
+| `.ts` (TypeScript) | 37 | 2.576 |
 | `.css` | 4 | 275 |
-| **Total (código-fonte)** | **386** | **32.708** |
+| **Total (código-fonte)** | **386** | **32.727** |
 | `.liquid` (queries) | 23 | 592 |
 | `.sql` (migrations) | 8 | 122 |
 | `.md` (documentação) | 63 | 9.117 |

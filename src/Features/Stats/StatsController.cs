@@ -129,6 +129,7 @@ public record SessionTimeline
     public string RegionName { get; set; } = "";
     public string OsName { get; set; } = "";
     public string OsVersion { get; set; } = "";
+    public string? UserName { get; set; }
     public string[] EventsName { get; set; } = Array.Empty<string>();
     public DateTime[] EventsTimestamp { get; set; } = Array.Empty<DateTime>();
     public string[] EventsStringProps { get; set; } = Array.Empty<string>();
@@ -479,11 +480,15 @@ public class StatsController : Controller
         return Ok(rows);
     }
 
-    private static void EnrichLiveSessionMetadata(LiveRecentSession row)
+    private static (string? ClientIp, string? DnsHost, string? UserName) ExtractSessionMetadata(string[]? eventsStringProps)
     {
-        if (row.EventsStringProps == null || row.EventsStringProps.Length == 0) return;
+        string? clientIp = null;
+        string? dnsHost = null;
+        string? userName = null;
+        if (eventsStringProps == null || eventsStringProps.Length == 0)
+            return (clientIp, dnsHost, userName);
 
-        foreach (var raw in row.EventsStringProps)
+        foreach (var raw in eventsStringProps)
         {
             if (string.IsNullOrWhiteSpace(raw) || raw == "{}") continue;
             try
@@ -499,11 +504,11 @@ public class StatsController : Controller
 
                     var key = prop.Name.Trim().ToLowerInvariant();
                     if (key is "ip do cliente" or "ip" or "client_ip" or "ipv4" or "ipv6")
-                        row.ClientIp = val;
+                        clientIp = val;
                     else if (key is "dns" or "servidor" or "host" or "hostname" or "server_url" or "url_servidor")
-                        row.DnsHost = val;
+                        dnsHost = val;
                     else if (key is "usuário" or "usuario" or "username" or "user" or "email" or "e-mail" or "user_email" or "user_id" or "login" or "conta")
-                        row.UserName = val;
+                        userName = val;
                 }
             }
             catch
@@ -511,6 +516,13 @@ public class StatsController : Controller
                 // Ignora props malformadas individuais sem afetar a listagem
             }
         }
+
+        return (clientIp, dnsHost, userName);
+    }
+
+    private static void EnrichLiveSessionMetadata(LiveRecentSession row)
+    {
+        (row.ClientIp, row.DnsHost, row.UserName) = ExtractSessionMetadata(row.EventsStringProps);
     }
 
     [HttpGet("/api/_stats/live-session-details")]
@@ -522,6 +534,11 @@ public class StatsController : Controller
             app_id = query.AppId,
             session_id = query.SessionId,
         }, cancellationToken);
+
+        if (row != null)
+        {
+            (_, _, row.UserName) = ExtractSessionMetadata(row.EventsStringProps);
+        }
 
         return Ok(row);
     }
