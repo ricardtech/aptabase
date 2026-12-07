@@ -1,4 +1,5 @@
-import { Activity as ActivityIcon, Clock, Globe, MonitorSmartphone, Network, Server, Smartphone } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Activity as ActivityIcon, ChevronLeft, ChevronRight, Clock, Globe, MonitorSmartphone, Network, Server, Smartphone } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useCurrentApp } from '@features/apps';
@@ -21,20 +22,47 @@ type LiveSession = {
   userName?: string | null;
 };
 
+type ActivitySessionsResponse = {
+  items: LiveSession[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+const PAGE_SIZE = 25;
+
 export function ActivityPage() {
   const currentApp = useCurrentApp();
+  const [page, setPage] = useState(1);
 
-  const { data: recentSessions, isLoading } = useQuery<LiveSession[]>({
-    queryKey: ['live-sessions', currentApp?.id],
+  useEffect(() => {
+    setPage(1);
+  }, [currentApp?.id]);
+
+  const { data: pagedData, isLoading } = useQuery<ActivitySessionsResponse>({
+    queryKey: ['activity-sessions', currentApp?.id, page, PAGE_SIZE],
     queryFn: async () => {
-      if (!currentApp?.id) return [];
-      const response = await fetch(`/api/_stats/live-sessions?appId=${currentApp.id}`);
-      if (!response.ok) return [];
-      const rows = await response.json();
-      return Array.isArray(rows) ? rows : [];
+      if (!currentApp?.id) {
+        return { items: [], total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 };
+      }
+      const response = await fetch(
+        `/api/_stats/activity-sessions?appId=${encodeURIComponent(currentApp.id)}&page=${page}&pageSize=${PAGE_SIZE}`,
+      );
+      if (!response.ok) {
+        return { items: [], total: 0, page, pageSize: PAGE_SIZE, totalPages: 1 };
+      }
+      const payload = await response.json();
+      return {
+        items: Array.isArray(payload?.items) ? payload.items : [],
+        total: Number(payload?.total ?? 0),
+        page: Number(payload?.page ?? page),
+        pageSize: Number(payload?.pageSize ?? PAGE_SIZE),
+        totalPages: Math.max(1, Number(payload?.totalPages ?? 1)),
+      };
     },
     enabled: !!currentApp?.id,
-    refetchInterval: 15_000,
+    refetchInterval: page === 1 ? 15_000 : false,
     refetchIntervalInBackground: false,
   });
 
@@ -46,7 +74,9 @@ export function ActivityPage() {
     );
   }
 
-  const sessions = recentSessions ?? [];
+  const sessions = pagedData?.items ?? [];
+  const totalSessions = pagedData?.total ?? 0;
+  const totalPages = pagedData?.totalPages ?? 1;
   const isStreamingApp = hasStreamingTelemetry(currentApp.name);
 
   return (
@@ -62,10 +92,10 @@ export function ActivityPage() {
         <div className="flex items-start gap-3 border-b border-[#1b1e29] px-4 py-4 sm:px-6">
           <ActivityIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#f02e65]" />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-white">Sessões recentes</p>
+            <p className="text-sm font-medium text-white">Histórico de Sessões</p>
             <p className="mt-1 text-xs text-[#9ca3af]">
-              {sessions.length > 0
-                ? `${sessions.length} ${sessions.length === 1 ? 'sessão listada' : 'sessões listadas'} neste momento.`
+              {totalSessions > 0
+                ? `${totalSessions} ${totalSessions === 1 ? 'sessão registrada' : 'sessões registradas'} — página ${page} de ${totalPages}.`
                 : 'As sessões aparecem aqui assim que o aplicativo enviar eventos.'}
             </p>
           </div>
@@ -166,6 +196,37 @@ export function ActivityPage() {
               );
             })}
           </ul>
+        )}
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-[#1b1e29] px-4 py-3 sm:px-6">
+            <p className="text-xs text-[#9ca3af]">
+              Mostrando {sessions.length} de {totalSessions} sessões
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1 || isLoading}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#232736] bg-[#151721] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1f2433] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Anterior
+              </button>
+              <span className="text-xs font-medium text-[#9ca3af]">
+                {page} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages || isLoading}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#232736] bg-[#151721] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1f2433] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Próxima
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </div>

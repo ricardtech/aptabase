@@ -480,6 +480,55 @@ public class StatsController : Controller
         return Ok(rows);
     }
 
+    public sealed class ActivitySessionCountRow
+    {
+        public long Total { get; set; }
+    }
+
+    [HttpGet("/api/_stats/activity-sessions")]
+    public async Task<IActionResult> ActivitySessions(
+        [FromQuery] string appId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(appId))
+            return BadRequest(new { error = "appId obrigatório" });
+
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 100);
+        var offset = (safePage - 1) * safePageSize;
+
+        var rows = (await _queryClient.NamedQueryAsync<LiveRecentSession>("activity_sessions__v1", new
+        {
+            app_id = appId,
+            limit = safePageSize,
+            offset
+        }, cancellationToken)).ToList();
+
+        foreach (var row in rows)
+        {
+            EnrichLiveSessionMetadata(row);
+        }
+
+        var countRow = await _queryClient.NamedQuerySingleAsync<ActivitySessionCountRow>("activity_sessions_count__v1", new
+        {
+            app_id = appId
+        }, cancellationToken);
+
+        var total = countRow?.Total ?? rows.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)safePageSize));
+
+        return Ok(new
+        {
+            items = rows,
+            total,
+            page = safePage,
+            pageSize = safePageSize,
+            totalPages
+        });
+    }
+
     private static (string? ClientIp, string? DnsHost, string? UserName) ExtractSessionMetadata(string[]? eventsStringProps)
     {
         string? clientIp = null;

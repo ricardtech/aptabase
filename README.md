@@ -6,7 +6,7 @@
   <h3 align="center">Aptabase (Tradução PT-BR - Ricard Tech)</h3>
 
   <p align="center">
-    <strong>Aptabase v3.0.4</strong> — Telemetria e Analytics para Aplicativos e Websites.
+    <strong>Aptabase v3.0.5</strong> — Telemetria e Analytics para Aplicativos e Websites.
     <br />
     Código Aberto. Focado em Privacidade. Leve e Simples.
     <br />
@@ -15,7 +15,7 @@
   </p>
 </div>
 
-# 📌 Sobre a Versão v3.0.4
+# 📌 Sobre a Versão v3.0.5
 
 Esta é a versão mais completa do Aptabase, com layout inspirado no Appwrite Console em Português do Brasil, medição real de banda HTTP na API por aplicativo, Visão Global Unificada no `Início` (`/`) e `Análise` adaptativa separada para **APK/Mobile** e **Web/Sites**.
 
@@ -32,7 +32,7 @@ Esta é a versão mais completa do Aptabase, com layout inspirado no Appwrite Co
 - **Frontend**: React 18 + Tailwind CSS v4
 - **Backend**: .NET 8 (ASP.NET Core) com ClickHouse e PostgreSQL
 - **Banco de Dados**: ClickHouse (events), PostgreSQL (metadata)
-- **Docker**: Imagem `alaxricard/aptabase:3.0.4` (estágio `final`)
+- **Docker**: Imagem `alaxricard/aptabase:3.0.5` (estágio `final`)
 
 ## 📊 Links Rápidos
 

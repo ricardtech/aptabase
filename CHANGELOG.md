@@ -1,10 +1,21 @@
-Nas metricas do código você esta colocando o backend também né isso?# Registro de Alterações (Changelog)
+# Registro de Alterações (Changelog)
 
 Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e este projeto segue o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ---
+
+## [3.0.5] - 07/12/2026
+
+### Adicionado
+- **Paginação Real na Tela de Atividades (`ActivityPage.tsx`, `StatsController.cs`)**: Novo endpoint `/api/_stats/activity-sessions` apoiado nas queries ClickHouse `activity_sessions__v1.liquid` e `activity_sessions_count__v1.liquid` com suporte a `page`, `pageSize` e `totalPages`.
+
+### Corrigido
+- **Remoção de Atividades após 2 Horas**: Removida a dependência da tela de Atividades em `live_sessions__v1` (que filtrava `INTERVAL 2 HOUR` e `LIMIT 12`), mantendo todo o histórico acessível com paginação.
+
+### 📊 Métricas de Código
+- **Total**: **33.985 linhas** de código em **430 arquivos-fonte** (`184` `.tsx` · `161` `.cs` · `37` `.ts` · `25` `.liquid` · `8` `.sql` · `8` `.html` · `4` `.css` · `2` `.js` · `1` `.sh`).
 
 ## [v3.0.4] - 07/12/2026
 
