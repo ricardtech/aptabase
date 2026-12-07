@@ -1177,19 +1177,22 @@ A versão **v3.0.0** consolida o novo console no padrão visual **Appwrite** man
   - Atualização automática via TanStack Query (`refetchIntervalInBackground: false`): **30s** no `Início` (`/`) e `Análise` (`/:id/analytics`), **15s** em `Atividade` (`/:id/activity`) e **60s** em `Monitores` (`/:id/monitors`).
   - `Atividade` (`ActivityPage.tsx` + `StatsController.cs` + `live_sessions__v1.liquid`) exibe usuário completo (e-mail/username ou `session.id`), dispositivo, região/país, IPv4/IPv6 em todos os apps e DNS conectada nos apps de streaming; `MonitorBackgroundService.CheckHttpAsync` aceita `2xx`/`3xx`/`401`/`403` como online.
 
+- **Correção em `Fontes de tráfego` (`v3.0.3`)**:
+  - `AppAnalyticsPanels.tsx` passou a ler `name`/`Name` e `value`/`Value` retornados por `/api/_stats/traffic-sources`, corrigindo o fallback `0` na exibição de `Direto` e demais canais/origens em aplicativos Web.
+
 ---
 
 ## Apêndice — Métricas Reais de Código
 
-Medidas em 06/12/2026 para a **v3.0.2** (repositório completo, excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
+Medidas em 06/12/2026 para a **v3.0.3** (repositório completo, excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
 | `.cs` (servidor + testes) | 161 | 14.193 |
-| `.tsx` (componentes React) | 184 | 15.637 |
+| `.tsx` (componentes React) | 184 | 15.666 |
 | `.ts` (TypeScript) | 37 | 2.574 |
 | `.css` | 4 | 275 |
-| **Total (código-fonte)** | **386** | **32.679** |
+| **Total (código-fonte)** | **386** | **32.708** |
 | `.liquid` (queries) | 23 | 592 |
 | `.sql` (migrations) | 8 | 122 |
 | `.md` (documentação) | 63 | 9.117 |

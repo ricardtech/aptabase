@@ -18,7 +18,20 @@ type TopPropItem = {
   count?: number;
   Count?: number;
 };
-type TrafficItem = { source?: string; Source?: string; channel?: string; Channel?: string; sessions?: number; Sessions?: number; events?: number; Events?: number };
+type TrafficItem = {
+  name?: string;
+  Name?: string;
+  value?: number;
+  Value?: number;
+  source?: string;
+  Source?: string;
+  channel?: string;
+  Channel?: string;
+  sessions?: number;
+  Sessions?: number;
+  events?: number;
+  Events?: number;
+};
 
 export type BandwidthSummary = {
   totalInboundBytes: number;
@@ -181,9 +194,13 @@ export function AppAnalyticsPanels({
     for (const row of trafficSources ?? []) {
       const key =
         trafficTab === 'channels'
-          ? String(row.channel ?? row.Channel ?? 'Direto')
-          : String(row.source ?? row.Source ?? 'direto');
-      map.set(key, (map.get(key) ?? 0) + Number(row.sessions ?? row.Sessions ?? row.events ?? row.Events ?? 0));
+          ? String(row.name ?? row.Name ?? row.channel ?? row.Channel ?? 'Direto')
+          : String(row.name ?? row.Name ?? row.source ?? row.Source ?? 'direto');
+      map.set(
+        key,
+        (map.get(key) ?? 0) +
+          Number(row.value ?? row.Value ?? row.sessions ?? row.Sessions ?? row.events ?? row.Events ?? 0),
+      );
     }
     return Array.from(map.entries())
       .map(([name, value]) => ({ name, value }))

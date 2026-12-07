@@ -6,6 +6,16 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [v3.0.3] - 06/12/2026
+
+### 🐛 Correções
+- **Card `Fontes de tráfego` em `AppAnalyticsPanels.tsx`**: corrigido o mapeamento de [`AppAnalyticsPanels.tsx`](src/webapp/features/appwrite/AppAnalyticsPanels.tsx) para ler `name`/`Name` e `value`/`Value` retornados por `/api/_stats/traffic-sources` (com fallback para `channel`/`source` e `sessions`/`events`), eliminando a exibição zerada (`direto: 0`) nos painéis de aplicativos Web.
+
+### 📊 Métricas de Código
+- **Total**: **32.708 linhas** de código em **386 arquivos-fonte** (`161` `.cs` · `184` `.tsx` · `37` `.ts` · `4` `.css`).
+
+---
+
 ## [v3.0.2] - 06/12/2026
 
 ### ✨ Melhorias de Observabilidade e UX
