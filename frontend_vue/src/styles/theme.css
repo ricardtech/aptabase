@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --background: 240 20% 99%;
+  --foreground: 222 30% 12%;
+  --muted: 240 20% 96%;
+  --muted-foreground: 220 12% 46%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 30% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 30% 12%;
+  --border: 220 18% 90%;
+  --input: 220 18% 88%;
+  --secondary: 240 20% 96%;
+  --secondary-foreground: 222 30% 14%;
+  --accent: 217 91% 95%;
+  --accent-foreground: 217 91% 45%;
+  --destructive: 0 78% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 69% 34%;
+  --warning: 32 95% 44%;
+  --ring: 217 91% 58%;
+  --radius: 0.75rem;
+  --aw-primary: 217 91% 58%;
+  --aw-primary-hover: 217 91% 50%;
+  --aw-surface: 0 0% 100%;
+  --aw-sidebar: 0 0% 100%;
+  --aw-border: 220 18% 91%;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: 222 37% 4%;
+  --foreground: 210 40% 98%;
+  --muted: 222 30% 9%;
+  --muted-foreground: 216 14% 58%;
+  --popover: 222 30% 8%;
+  --popover-foreground: 210 40% 98%;
+  --card: 222 30% 8%;
+  --card-foreground: 210 40% 98%;
+  --border: 220 22% 15%;
+  --input: 220 22% 16%;
+  --secondary: 222 25% 11%;
+  --secondary-foreground: 210 40% 96%;
+  --accent: 217 65% 18%;
+  --accent-foreground: 217 91% 76%;
+  --destructive: 0 72% 52%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 60% 45%;
+  --warning: 32 92% 52%;
+  --ring: 217 91% 60%;
+  --radius: 0.75rem;
+  --aw-primary: 217 91% 60%;
+  --aw-primary-hover: 217 91% 68%;
+  --aw-surface: 222 30% 8%;
+  --aw-sidebar: 222 34% 6%;
+  --aw-border: 220 22% 15%;
+}
+
+html {
+  font-size: 18px;
+}
+
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 15px;
+  line-height: 1.5;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}

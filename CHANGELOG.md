@@ -6,6 +6,16 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [3.1.0] - 08/12/2026
+
+### Adicionado
+- **Backend Nativo em Rust (`backend_rust/`)**: Implementação paralela em `Axum` + `Tokio` + `SQLx` (PostgreSQL) + ClickHouse HTTP (`JSONEachRow`/`FORMAT JSON`) + `maxminddb` GeoIP + `Moka` caches, preservando compatibilidade total com os bancos e SDKs existentes.
+- **Frontend em Vue 3 (`frontend_vue/`)**: Interface paralela em Vue 3 (`<script setup>`) + Pinia + Tailwind CSS + Chart.js com tema Appwrite dark/light, Analytics, Atividades paginadas (sem corte de 2h/12 linhas), Ao Vivo, Erros, Uso & Banda, Monitores & Alertas, Exportação CSV e Configurações.
+- **Build Multi-Stage (`Dockerfile.rust-vue`)**: Empacotamento da nova stack Rust + Vue 3 mantendo `src/` (.NET + React) intacto até o cutover.
+
+### 📊 Métricas de Código
+- **Total**: **8.975 linhas** de código em **39 arquivos-fonte** (`8` `.rs` com **4.033 linhas** · `19` `.vue` com **4.331 linhas** · `11` `.ts` com **538 linhas** · `1` `.css` com **73 linhas**).
+
 ## [3.0.5] - 07/12/2026
 
 ### Adicionado

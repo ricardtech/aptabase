@@ -1,38 +1,32 @@
-# Server Build
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS server
-WORKDIR /work/src
-
-COPY ./src/Aptabase.csproj /work/src
-
-ARG TARGETARCH
-RUN dotnet restore "./Aptabase.csproj" -a $TARGETARCH
-RUN apt-get update && apt-get install -y krb5-user libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
-
-COPY ./etc/clickhouse /work/etc/clickhouse
-COPY ./etc/geoip /work/etc/geoip
-COPY ./src /work/src
-
-RUN dotnet publish "Aptabase.csproj" -a $TARGETARCH -c Release -o /work/publish /p:UseAppHost=false
-
-# WebApp Build
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.2-alpine AS webapp
-WORKDIR /work
-
-COPY ./src/package.json ./src/bun.lock* ./
-RUN bun install
-
-COPY ./src ./
+# Multi-stage Dockerfile oficial para Aptabase v3.1.0 (Bun + Vue 3 SPA + Rust Axum)
+FROM oven/bun:alpine AS frontend-builder
+WORKDIR /frontend
+COPY frontend_vue/package.json frontend_vue/bun.lock* ./
+RUN bun install --frozen-lockfile || bun install
+COPY frontend_vue/ ./
 RUN bun run build
 
-# Final
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM rust:alpine AS rust-builder
+RUN apk add --no-cache musl-dev pkgconfig
+WORKDIR /backend
+COPY backend_rust/Cargo.toml backend_rust/Cargo.lock* ./
+COPY backend_rust/src ./src
+RUN cargo build --release
+
+FROM alpine:3.21 AS final
+RUN apk add --no-cache ca-certificates tzdata curl
 WORKDIR /app
 
+COPY --from=rust-builder /backend/target/release/aptabase-backend /app/aptabase-backend
+COPY --from=frontend-builder /frontend/dist /app/wwwroot
+COPY etc /app/etc
+
 ENV TZ=America/Sao_Paulo
-ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
+ENV PORT=8080
+ENV STATIC_DIR=/app/wwwroot
+EXPOSE 8080
 
-COPY --from=server /work/publish .
-COPY --from=webapp /work/wwwroot ./wwwroot
-COPY LICENSE .
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8080/health || exit 1
 
-ENTRYPOINT ["dotnet", "Aptabase.dll"]
+ENTRYPOINT ["/app/aptabase-backend"]

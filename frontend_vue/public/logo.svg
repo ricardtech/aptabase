@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 48" fill="none">
+  <defs>
+    <linearGradient id="rtGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f02e65"/>
+      <stop offset="100%" stop-color="#ff6b9d"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="40" height="40" rx="11" fill="url(#rtGrad)"/>
+  <path d="M10 27h5l3.5-9 4.5 14 3.5-8 2.5 3h5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="35" cy="13" r="2.5" fill="#ffffff" fill-opacity="0.9"/>
+  <text x="52" y="22" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="currentColor" letter-spacing="-0.3">Ricard Tech</text>
+  <text x="52" y="38" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#f02e65" letter-spacing="1.1">TELEMETRIA &amp; ANALYTICS</text>
+</svg>

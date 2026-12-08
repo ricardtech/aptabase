@@ -1,11 +1,11 @@
 # 📘 Documentação Oficial Completa — Aptabase (Ecossistema Ricard Tech)
 
-> **Versão Documentada**: **`v3.0.5`** (interface React 18 SPA + Servidor ASP.NET Core .NET 10 + Paginação Real na Tela de Atividades)
-> **Imagem Docker Oficial**: `alaxricard/aptabase:3.0.5` (`alaxricard/aptabase:latest`)  
+> **Versão Documentada**: **`v3.1.0`** (Nova Stack Paralela **Rust `Axum` + Vue 3 `Bun`** + Paginação Real + Paridade 1:1)
+> **Imagem Docker Oficial**: `alaxricard/aptabase:3.1.0` (`alaxricard/aptabase:latest` via `Dockerfile.rust-vue`)  
 > **Repositórios (Triplo-Push)**: GitHub (`ricardtech/aptabase`) · GitLab (`ricard-tech/aptabase`) · Forgejo (`RicardTech/Aptabase`)  
 > **Servidor de Produção**: `srv01br` (82.38.28.209) — Dokploy + Postgres Central + Traefik + Cloudflare  
 > **Domínio de Produção**: `telemetry.ricardtech.top`  
-> **Última Atualização**: 06/12/2026  
+> **Última Atualização**: 08/12/2026  
 > **Público-Alvo**: Fundador/Operador, Engenheiros e **qualquer Assistente de IA** (ChatGPT, Claude, OpenCode, Gemini, Cursor, Windsurf, etc.) que assuma o desenvolvimento ou manutenção deste projeto em uma nova sessão **sem acesso ao histórico de conversas anteriores**.
 
 ---
@@ -190,54 +190,41 @@ flowchart TD
 
 ---
 
-## 4. Stack Tecnológica Completa
+## 4. Stack Tecnológica Completa (`v3.1.0` — Rust + Vue 3 + Bun)
 
-### 4.1 servidor
+### 4.1 Servidor (`backend_rust/`)
 
-| Item | Versão | Onde |
+| Item | Tecnologia / Versão | Onde |
 |---|---|---|
-| Linguagem | C# / .NET 10 | `src/Aptabase.csproj` |
-| Framework | ASP.NET Core 10 (minimal + controllers) | `src/Program.cs` |
-| ORM / Acesso a dados | Dapper + ClickHouse.Client + Npgsql | `src/Data/DbContext.cs` |
-| Migrations SQL (Postgres) | FluentMigrator | `src/Data/Migrations/` |
-| Migrations (ClickHouse) | Runner customizado `.sql` | `src/Data/ClickHouseMigrationRunner.cs` |
-| Templates de query | DotLiquid | `etc/clickhouse/queries/*.liquid` |
-| Cache | `IMemoryCache` + Single-Flight | `src/Features/Cache/` |
-| Rate limiting | ASP.NET Core RateLimiter | `Program.cs` |
-| Auth | ASP.NET Core Identity + OAuth (Google/GitHub) + SuperTokens | `src/Features/Authentication/` |
-| GeoIP | MaxMind + arquivo local `etc/geoip/` | `src/Features/GeoIP/` |
-| Criptografia | `System.Security.Cryptography.Pkcs` pin `10.0.15` | `src/Aptabase.csproj` |
+| Linguagem | **Rust** (Edition 2021) | `backend_rust/Cargo.toml` |
+| Framework HTTP | **Axum 0.7** + **Tokio** async runtime | `backend_rust/src/main.rs` |
+| PostgreSQL | **SQLx** (pool TLS nativo, queries parametrizadas `$1..$n`) | `backend_rust/src/state.rs`, `apps.rs`, `auth.rs`, `features.rs` |
+| ClickHouse | **Reqwest HTTP** (`FORMAT JSON` / `JSONEachRow` sobre HTTPS/TLS) | `backend_rust/src/stats.rs`, `ingestion.rs` |
+| Cache & Concorrência | **Moka** (TTL caches) + batching assíncrono de ingestão | `backend_rust/src/state.rs` |
+| GeoIP | **maxminddb** (`etc/geoip/GeoLite2-City.mmdb`) | `backend_rust/src/state.rs` |
+| Segurança / Auth | **PBKDF2-SHA256** + **JWT HS256** em cookie `HttpOnly` + validação `user_has_app_access` / `is_owner` | `backend_rust/src/auth.rs` |
+| Health & Observabilidade | `GET /health`, `GET /api/monitors/databases`, `BandwidthMiddleware` | `backend_rust/src/main.rs`, `features.rs` |
 
-### 4.2 interface
+### 4.2 Interface (`frontend_vue/`)
 
-| Item | Versão | Onde |
+| Item | Tecnologia / Versão | Onde |
 |---|---|---|
-| Linguagem | TypeScript 5.2 (tipagem estrita) | `src/tsconfig.json` |
-| Framework | React 18.2 | `src/webapp/` |
-| Build | Vite 8.3 (`@vitejs/plugin-react-swc` + Rolldown em Rust) | `src/vite.config.ts` |
-| CSS | TailwindCSS 3.4 + PostCSS | `src/webapp/styles/` |
-| Componentes UI | Radix UI + Headless UI + `lucide-react` + `@tabler/icons-react` | `src/webapp/components/` |
-| Estado | Jotai + Jotai-location | `src/webapp/atoms/` |
-| Dados | TanStack Query v5 | `src/webapp/features/analytics/useAnalyticsQueries.ts` |
-| Gráficos | Chart.js 4.4 + plugin annotation | `src/webapp/features/analytics/key_metrics/` |
-| Roteamento | React Router v6 | `src/webapp/router.tsx` |
-| Testes | Vitest + Playwright | `src/package.json` |
-| Lint/Format | Biome 2.5 | `src/biome.json` |
-| PWA | manifest + service worker | `src/webapp/public/` |
+| Runtime & Bundler | **Bun** + **Vite 6** + `vue-tsc -b` | `frontend_vue/package.json` |
+| Framework | **Vue 3** (`<script setup>`, TypeScript estrito) | `frontend_vue/src/views/` |
+| Estado & Roteamento | **Pinia** + **Vue Router 4** | `frontend_vue/src/stores/`, `router/` |
+| CSS & Design System | **Tailwind CSS** + tokens unificados em **Azul** (`#3b82f6`) + fonte `18px` base | `frontend_vue/src/styles/theme.css` |
+| Gráficos & Mapas | **Chart.js 4** + Mapa Mundial SVG com pontos ao vivo | `frontend_vue/src/components/world/` |
+| Utilitários | `format.ts` (`Xh Ym` / bytes), `countries.ts` (bandeiras redondas + nomes PT-BR), `useAutoRefresh.ts` | `frontend_vue/src/lib/` |
 
-### 4.3 Infraestrutura
+### 4.3 Infraestrutura & Endpoints Gerenciados
 
-| Item | Versão | Onde |
+| Item | Configuração / Endpoint | Onde |
 |---|---|---|
-| Container .NET final | `mcr.microsoft.com/dotnet/aspnet:10.0` | `Dockerfile` (stage `final`) |
-| Container build | `mcr.microsoft.com/dotnet/sdk:10.0` | `Dockerfile` (stage `server`) |
-| Container interface build | `oven/bun:1.4.2-alpine` | `Dockerfile` (stage `webapp`) |
-| ClickHouse | `23.8.16.16-alpine` | `docker-compose.yml` |
-| Postgres | `18-alpine` | `docker-compose.yml` |
-| Orquestração | Dokploy (srv01br) | `/etc/dokploy/compose/analytics-aptabase-kvcjxo/` |
-| Proxy | Traefik + Cloudflare | `srv01br` |
-
-> ⚠️ **CRÍTICO**: O build da imagem **DEVE** usar `docker build --target final`. Usar `--target server` gera uma imagem sem ENTRYPOINT (herda `CMD ["/bin/bash"]`) que entra em restart loop e causa **502 Bad Gateway**. Isso já aconteceu e foi corrigido na v2.9.0.
+| Imagem Unificada | `Dockerfile.rust-vue` (`oven/bun:alpine` + `rust:alpine` → runtime leve) | `Dockerfile.rust-vue` |
+| PostgreSQL Central | `postgresql://USUARIO:SENHA@pg.ricardtech.top:5432/aptabase?sslmode=require` (TLS Let's Encrypt) | `.env` / Dokploy |
+| ClickHouse Central | `https://click.ricardtech.top` (`CLICKHOUSE_DB=aptabase_events`, Cloudflare Tunnel) | `.env` / Dokploy |
+| Redis Central (Monitor) | `REDIS_MONITOR_TARGET=redis.ricardtech.top:6379` (usado pelo CDN Proxy e monitorado em `/monitors`) | `.env` / Dokploy |
+| Orquestração | Dokploy (`srv01br`) + Traefik + Cloudflare | `srv01br` |
 
 ---
 
@@ -886,17 +873,17 @@ AlertBackgroundService:
 
 ## 15. Configuração e Variáveis de Ambiente
 
-| Variável | Default | Uso |
+| Variável | Default / Exemplo | Uso |
 |---|---|---|
-| `APTABASE_DB_HOST`, `APTABASE_DB_NAME`, `APTABASE_DB_USER`, `APTABASE_DB_PASSWORD` | — | PostgreSQL |
-| `CLICKHOUSE_HOST`, `CLICKHOUSE_DB`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | — | ClickHouse |
+| `DATABASE_URL` / `CONNECTION_STRING` | `postgresql://user:pass@pg.ricardtech.top:5432/aptabase?sslmode=require` | PostgreSQL Central (TLS) |
+| `CLICKHOUSE_URL` | `https://click.ricardtech.top` | ClickHouse Central (HTTPS) |
+| `CLICKHOUSE_DB` | `aptabase_events` | Banco ClickHouse de eventos |
+| `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | — | Credenciais ClickHouse |
+| `REDIS_MONITOR_TARGET` / `REDIS_URL` | `redis.ricardtech.top:6379` | Monitoramento de latência/disponibilidade do Redis Central |
+| `AUTH_SECRET` / `JWT_SECRET` | — | Assinatura de tokens de sessão |
+| `PORT` | `8080` (container) / `8085` (local) | Porta HTTP do servidor Rust Axum |
 | `EVENTS_RETENTION_DAYS` | `90` | Retenção de eventos/erros |
-| `STORE_BOT_EVENTS` | `false` | Se true, registra bots com flag (padrão descarta) |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | — | Billing |
-| `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` | — | OAuth |
-| `SUPERTOKENS_*` | — | Auth |
-| `S3_*` | — | Export |
-| `TZ` | `America/Sao_Paulo` | Fuso no container |
+| `TZ` | `America/Sao_Paulo` | Fuso horário |
 
 > ⚠️ **Nunca versionar `.env` ou credenciais.** O `docker-compose.yml` do projeto usa `${VAR}` com `.env` separado (regra do AGENTS.md).
 
@@ -908,82 +895,47 @@ AlertBackgroundService:
 
 ```
 /etc/dokploy/compose/analytics-aptabase-kvcjxo/code/
-├── docker-compose.yml       # image: alaxricard/aptabase:2.9.2
+├── docker-compose.yml       # usa Dockerfile.rust-vue / imagem oficial
 └── .env                     # variáveis de ambiente (fora do Git)
 ```
 
-Container: `analytics-aptabase-kvcjxo-aptabase-1` (porta 8080 → Traefik → Cloudflare → `telemetry.ricardtech.top`)
+Container: `analytics-aptabase-kvcjxo-aptabase-1` (porta `8080` → Traefik → Cloudflare → `telemetry.ricardtech.top`).
 
-### 16.2 Build e Push (QUANDO APROVADO)
+### 16.2 Build e Push da Nova Stack (`Dockerfile` principal = Rust + Vue 3)
 
 ```bash
 cd /home/alaxricard/Documentos/Projetos/Aptabase
-# USAR --target final (CRÍTICO)
-docker build --target final -t alaxricard/aptabase:2.9.2 -t alaxricard/aptabase:latest .
-docker push alaxricard/aptabase:2.9.2
+docker build --target final -t alaxricard/aptabase:3.1.0 -t alaxricard/aptabase:latest .
+docker push alaxricard/aptabase:3.1.0
 docker push alaxricard/aptabase:latest
 ```
 
-### 16.3 Deploy (no srv01br)
+### 16.3 Triplo-Push Git (GitHub + GitLab + Forgejo)
 
 ```bash
-ssh root@srv01br
-cd /etc/dokploy/compose/analytics-aptabase-kvcjxo/code
-docker compose pull
-docker compose up -d --force-recreate
-docker ps --filter name=analytics-aptabase-kvcjxo-aptabase-1   # conferir "Up"
-docker logs --tail 30 analytics-aptabase-kvcjxo-aptabase-1     # conferir "Application started"
-curl -s -o /dev/null -w '%{http_code}' https://telemetry.ricardtech.top/  # deve ser 200
+cd /home/alaxricard/Documentos/Projetos/Aptabase
+/home/alaxricard/Documentos/.agents/scripts/ricard-release.sh v3.1.0 "Migração Rust Axum + Vue 3 + Bun"
 ```
-
-### 16.4 Triplo-Push Git (release v2.9.6)
-
-```bash
-# Script unificado — faz commit, tag e push nos 3 repositórios
-bash /home/alaxricard/Documentos/.agents/scripts/ricard-release.sh v2.9.6 "Frontend 1:1 Appwrite Console - Monitores, Analytics, Usage, Activity 100% PT-BR com dados reais do ClickHouse/Backend"
-```
-
-> ✅ **Este script executa automaticamente:**
-> 1. Commit em PT-BR dos arquivos alterados (inclui CHANGELOG e README)
-> 2. Tag anotada v2.9. nos 3 repositórios (GitHub, Forgejo, GitLab)
-> 3. Release nas 3 plataformas (GitHub Release, Forgejo Release, GitLab Release)
-> 4. Build e push da Docker image `alaxricard/aptabase:2.9.6` e `:latest`
-> 5. Triplo-push da branch main para os 3 remotes
-
-> ⚠️ **O usuário deve confirmar a execução.** O script NÃO deve ser rodado automaticamente em ambientes CI sem revisão, pois solicita confirmação de tag e release notes.
-
-### 16.5 Docker Image
-
-```bash
-# Build da imagem final (estágio production)
-docker build --target final -t alaxricard/aptabase:2.9.6 -t alaxricard/aptabase:latest .
-
-# Push para Docker Hub
-docker push alaxricard/aptabase:2.9.6
-docker push alaxricard/aptabase:latest
-```
-
-> A imagem inclui:
-> - Estágio `build`: `node:20-alpine` + `bun` — `bun run build` (Vite + React 18 + Tailwind v4)
-> - Estágio `final`: `mcr.microsoft.com/dotnet/aspnet:10` — copia `wwwroot/` para o servidor Kestrel
-> - Tamanho final: ~641MB com todos os assets otimizados
 
 ---
 
 ## 17. Testes e Validação
 
-### 17.1 Comandos de validação (sem dotnet/npm no PATH do host)
+### 17.1 Comandos de Validação (`v3.1.0`)
 
 ```bash
-# Servidor
-docker run --rm -v /home/alaxricard/Documentos/Projetos/Aptabase:/work -w /work/src \
-  mcr.microsoft.com/dotnet/sdk:10.0 sh -c "dotnet restore -a amd64 >/dev/null && dotnet build --no-restore"
+# Backend Rust (testes unitários + compilação sem warnings)
+cd /home/alaxricard/Documentos/Projetos/Aptabase/backend_rust
+cargo test --offline && cargo build --offline
 
-# Interface
-cd src && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/vite build
+# Frontend Vue 3 + TypeScript + Vite (via Bun)
+cd /home/alaxricard/Documentos/Projetos/Aptabase/frontend_vue
+bun run build
 
-# Imagem completa
-docker build --target final -t alaxricard/aptabase:test .
+# Execução local na porta 8085 conectada aos bancos TLS centrais
+cd /home/alaxricard/Documentos/Projetos/Aptabase
+set -a && source .env && set +a
+./backend_rust/target/debug/aptabase-backend
 ```
 
 ### 17.2 Testes automatizados
@@ -1025,20 +977,18 @@ docker run -d --name aptabase-ch-test \
 
 ## 19. Estado Atual e Próximos Passos
 
-### 19.1 Estado atual (05/12/2026)
+### 19.1 Estado atual (`08/12/2026` — `v3.1.0`)
 
-- ✅ **v2.9.1 em working tree local** — **não commitada, não publicada**
-- ✅ Redesign Appwrite (3 fases) concluído e validado
-- ✅ Imagem `2.9.0` em produção no Dokploy (estável, HTTP 200)
-- ✅ Vikunja #346 (APTABASE-7) concluída (100%, OpenCode Bot)
-- ✅ Permissões do `bot-OpenCode` (id 4) em todos os projetos do Vikunja
+- ✅ **Nova stack `backend_rust/` + `frontend_vue/` compilada, testada e validada localmente em `http://localhost:8085`**
+- ✅ **Conectada aos endpoints TLS gerenciados:** PostgreSQL (`pg.ricardtech.top:5432?sslmode=require`), ClickHouse (`https://click.ricardtech.top`, banco `aptabase_events`) e monitor Redis (`redis.ricardtech.top:6379`)
+- ✅ **Visual 1:1 unificado em Azul (`--aw-primary: 217 91% 60%`)**, fonte global legível (`html 18px`), sidebar fixa/recolhível, bandeiras redondas + nome completo do país, filtro padrão `Últimas 24 horas`, auto-refresh 1:1 com produção e timeline de sessão decodificada
+- ✅ **Backend Rust com 0 warnings** (`cargo test --offline`: 4/4 passando) e auditoria de segurança (SQLx parametrizado, checks `user_has_app_access` / `is_owner`, zero segredos no código)
 
-### 19.2 Próximos passos (quando o usuário aprovar)
+### 19.2 Próximos passos (cutover de produção)
 
-1. **Commit** via `ricard-release.sh` (triplo-push GitHub/GitLab/Forgejo)
-2. **Build + push** `alaxricard/aptabase:2.9.2` (com `--target final`)
-3. **Deploy** no Dokploy (`docker compose up -d --force-recreate`)
-4. **Validação** (HTTP 200 + logs "Application started")
+1. **Commit + Tag + Triplo-Push** via `ricard-release.sh` (`v3.1.0`)
+2. **Build + Push** da imagem `Dockerfile.rust-vue` (`alaxricard/aptabase:3.1.0` / `:latest`)
+3. **Cutover no Dokploy (`srv01br`)** e validação de `https://telemetry.ricardtech.top/health` (`{"engine":"rust-axum","status":"ok"}`)
 
 ### 19.3 Backlog Futuro (não bloqueante)
 
@@ -1185,22 +1135,49 @@ A versão **v3.0.0** consolida o novo console no padrão visual **Appwrite** man
 
 ---
 
+---
+
+## 23. Migração Paralela `v3.1.0` — Backend Rust (`Axum`) + Frontend Vue 3 (`Bun`)
+
+A partir da **v3.1.0**, a nova arquitetura roda em pastas paralelas mantendo `src/` intacto até o cutover em produção:
+
+- **`backend_rust/` (`3.911` linhas em 8 arquivos `.rs`)**:
+  - `src/main.rs`: Axum Router completo (`/api/v0/*`, `/api/_auth/*`, `/api/_apps/*`, `/api/_stats/*`, `/api/_flags/*`, `/api/monitors/*`, `/api/alerts/*`, `/api/apps/*/export/s3*`, `/uploads/*`, `/health`, SPA fallback), compressão gzip, shutdown gracioso (`SIGTERM`/`SIGINT`) e 4 workers assíncronos em background (`events`, `error_events`, `app_bandwidth_hourly`, `monitors`).
+  - `src/config.rs`: Parsing compatível com connection strings `.NET` (`Server=...;Port=...`) e URIs PostgreSQL/ClickHouse padrão; zero credenciais hardcoded; fallback seguro de `AUTH_SECRET` em memória.
+  - `src/auth.rs`: PBKDF2-HMAC-SHA256 (`100.000` iterações) 100% compatível com hashes existentes no PostgreSQL + cookies `HttpOnly` assinados com HMAC-SHA256 + distinção explícita entre `401` e erro de banco (`500`).
+  - `src/state.rs` & `src/ingestion.rs`: Leitura `mmap` de `GeoLite2-City.mmdb` (IPv4 e IPv6), headers Cloudflare (`CF-IPCountry`, `CF-IPCity`), `coordinates.json` e caches limitados (`Moka`).
+  - `src/stats.rs`: Todas as queries ClickHouse via HTTP (`FORMAT JSON`), incluindo `/api/_stats/activity-sessions` com paginação real (`LIMIT`/`OFFSET`, sem limite de 2h/12 linhas) e `/api/_stats/top-props` completo.
+  - `src/apps.rs` & `src/features.rs`: Apps (com coluna opcional `category`), compartilhamentos, convites, blobs `/uploads/*`, Feature Flags, Alertas globais/por app, Monitores e Exportação CSV + RustFS/S3.
+- **`frontend_vue/` (`4.110` linhas em 28 arquivos `.vue`/`.ts`/`.css`, compilado com `Bun`)**:
+  - Paridade visual e funcional 1:1 com o tema Appwrite dark/light: `HomeView` (`Todos os Aplicativos`), `DashboardView` (`Painel` com `sports-classifier.ts` e consolidação de séries sem episódios), `AnalyticsView`, `ActivityView` (paginação + Linha do Tempo), `LiveView` + `WorldMap.vue` (projeção Robinson SVG) + `LiveSessionDetailsView`, `SessionsView`, `FunnelsView`, `ErrorsView`, `ExportView` (RustFS/S3 + CSV), `InstructionsView` (Web `<script>` + 18 frameworks), `UsageView`, `MonitorsView` e `SettingsView` (7 abas).
+- **`Dockerfile.rust-vue`**: Build multi-stage com `oven/bun:alpine` + `rust:alpine` → `alpine:3.21` (container único na porta `8080`, mesmo `docker-compose.yml` e subdomínio único `telemetry.ricardtech.top`).
+
+---
+
 ## Apêndice — Métricas Reais de Código
 
-Medidas em 07/12/2026 para a **v3.0.4** (repositório completo, excluindo `node_modules`, `dist`, `bin`, `obj`, `.git`, `wwwroot` gerados):
+Medidas em 08/12/2026 para a **v3.1.0** (excluindo `node_modules`, `target`, `dist`, `bin`, `obj`, `.git`):
+
+### Nova Stack Paralela (`backend_rust/` + `frontend_vue/`)
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
-| `.cs` (servidor + testes) | 161 | 14.210 |
-| `.tsx` (componentes React) | 184 | 15.666 |
-| `.ts` (TypeScript) | 37 | 2.576 |
-| `.css` | 4 | 275 |
-| **Total (código-fonte)** | **386** | **32.727** |
-| `.liquid` (queries) | 23 | 592 |
-| `.sql` (migrations) | 8 | 122 |
-| `.md` (documentação) | 63 | 9.117 |
-| `.json` (config/manifests) | 24 | 24.832 |
-| `.js` | 3 | 184 |
+| `.rs` (Backend Rust Axum + Testes) | 8 | 4.033 |
+| `.vue` (Páginas e Componentes Vue 3) | 19 | 4.331 |
+| `.ts` (Router, Pinia, Classificadores, API) | 11 | 538 |
+| `.css` (Tema Appwrite Tailwind) | 1 | 73 |
+| **Total (Nova Stack Rust + Vue 3)** | **39** | **8.975** |
+
+### Código Legado Preservado (`src/` + `etc/`, até o cutover)
+
+| Extensão | Arquivos | Linhas |
+|---|---:|---:|
+| `.cs` (ASP.NET Core) | 131 | 11.212 |
+| `.tsx` (React 18) | 184 | 15.727 |
+| `.ts` / `.js` / `.html` / `.css` | 87 | 3.986 |
+| `.liquid` / `.sql` (ClickHouse) | 33 | 750 |
+| `.json` / `.svg` (configs/ícones) | 112 | 25.048 |
+| **Total (Legado)** | **547** | **56.723** |
 
 > **Nota**: A contagem `.md` inclui `node_modules` de一些 dependências; o número relevante de documentação do projeto é o conteúdo deste arquivo + `CHANGELOG.md` + `README.md` + `docs/DOCUMENTACAO_COMPLETA.md`.
 

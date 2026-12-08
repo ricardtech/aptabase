@@ -31,3 +31,8 @@ skills-lock.json
 keystore/
 credentials.json
 secrets.json
+
+# Build artifacts Rust + Vue 3 (Fase 2)
+backend_rust/target/
+frontend_vue/node_modules/
+frontend_vue/dist/
