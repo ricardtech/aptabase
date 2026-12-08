@@ -6,6 +6,17 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [3.1.1] - 08/12/2026
+
+### Removido
+- **Limpeza do Legado (`.NET 10 + React + DotLiquid`)**: Removidos `src/`, `.aspire/`, `tests/` e `etc/clickhouse/queries/*.liquid` após a validação completa da nova stack Rust + Vue 3 (histórico preservado nas tags `v3.0.5` e `v3.1.0`), mantendo apenas `backend_rust/`, `frontend_vue/` e `etc/` (`GeoLite2-City.mmdb` e schemas `.sql`).
+
+### Corrigido
+- **Build Docker Multi-Stage (`Dockerfile`, `frontend_vue/src/vite-env.d.ts`, `.dockerignore`)**: Adicionada declaração de módulo `*.vue` para o `vue-tsc` em `oven/bun:alpine` e exclusão de `tsconfig.tsbuildinfo`, `node_modules` e `target/` no contexto Docker.
+
+### 📊 Métricas de Código
+- **Total**: **8.981 linhas** de código em **39 arquivos-fonte** (`8` `.rs` com **4.033 linhas** · `19` `.vue` com **4.331 linhas** · `11` `.ts` com **544 linhas** · `1` `.css` com **73 linhas**).
+
 ## [3.1.0] - 08/12/2026
 
 ### Adicionado

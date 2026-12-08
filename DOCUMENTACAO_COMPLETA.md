@@ -1158,28 +1158,17 @@ A partir da **v3.1.0**, a nova arquitetura roda em pastas paralelas mantendo `sr
 
 Medidas em 08/12/2026 para a **v3.1.0** (excluindo `node_modules`, `target`, `dist`, `bin`, `obj`, `.git`):
 
-### Nova Stack Paralela (`backend_rust/` + `frontend_vue/`)
+### Stack Única Oficial (`backend_rust/` + `frontend_vue/`)
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
 | `.rs` (Backend Rust Axum + Testes) | 8 | 4.033 |
 | `.vue` (Páginas e Componentes Vue 3) | 19 | 4.331 |
-| `.ts` (Router, Pinia, Classificadores, API) | 11 | 538 |
+| `.ts` (Router, Pinia, Classificadores, API) | 11 | 544 |
 | `.css` (Tema Appwrite Tailwind) | 1 | 73 |
-| **Total (Nova Stack Rust + Vue 3)** | **39** | **8.975** |
+| **Total (Rust + Vue 3)** | **39** | **8.981** |
 
-### Código Legado Preservado (`src/` + `etc/`, até o cutover)
-
-| Extensão | Arquivos | Linhas |
-|---|---:|---:|
-| `.cs` (ASP.NET Core) | 131 | 11.212 |
-| `.tsx` (React 18) | 184 | 15.727 |
-| `.ts` / `.js` / `.html` / `.css` | 87 | 3.986 |
-| `.liquid` / `.sql` (ClickHouse) | 33 | 750 |
-| `.json` / `.svg` (configs/ícones) | 112 | 25.048 |
-| **Total (Legado)** | **547** | **56.723** |
-
-> **Nota**: A contagem `.md` inclui `node_modules` de一些 dependências; o número relevante de documentação do projeto é o conteúdo deste arquivo + `CHANGELOG.md` + `README.md` + `docs/DOCUMENTACAO_COMPLETA.md`.
+*(O histórico completo da stack anterior `.NET + React + .liquid` permanece preservado nas tags Git `v3.0.5` e `v3.1.0`.)*
 
 ---
 
