@@ -320,6 +320,14 @@ async fn build_event_row(
         }
     }
 
+    if !client_ip.is_empty()
+        && !str_props.contains_key("IP do Cliente")
+        && !str_props.contains_key("ip")
+        && !str_props.contains_key("client_ip")
+    {
+        str_props.insert("IP do Cliente".to_string(), Value::String(client_ip.clone()));
+    }
+
     let ts = parse_event_timestamp(body.timestamp.as_deref());
     let ttl = ts + Duration::days(state.config.events_retention_days);
     let session_id = body

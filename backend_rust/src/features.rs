@@ -624,7 +624,7 @@ pub async fn export_download(
 }
 
 pub async fn get_version() -> Json<Value> {
-    Json(serde_json::json!({ "version": "v3.1.3" }))
+    Json(serde_json::json!({ "version": "v3.1.4" }))
 }
 
 pub async fn sdk_get_flag(

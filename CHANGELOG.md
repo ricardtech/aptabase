@@ -6,6 +6,15 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [3.1.4] - 09/12/2026
+
+### Corrigido
+- **Captura Automática de `IP do Cliente` (`backend_rust/src/ingestion.rs`)**: Quando o evento não traz `"IP do Cliente"` explícito no payload `props`, o servidor agora grava automaticamente o IP real resolvido dos headers (`CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP`) em `string_props["IP do Cliente"]`, garantindo exibição consistente do IP (IPv4/IPv6) em **Atividade** e **Linha do Tempo da Sessão**.
+- **Versão no Painel (`features.rs`, `stores/app.ts`)**: Atualizada para `v3.1.4`.
+
+### 📊 Métricas de Código
+- **Total**: **9.523 linhas** de código em **39 arquivos-fonte** (`8` `.rs` com **4.056 linhas** · `19` `.vue` com **4.833 linhas** · `11` `.ts` com **561 linhas** · `1` `.css` com **73 linhas**).
+
 ## [3.1.3] - 09/12/2026
 
 ### Corrigido
