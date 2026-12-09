@@ -24,7 +24,7 @@ export const useAppStore = defineStore('app', () => {
   const user = ref<UserAccount | null>(null)
   const apps = ref<AppItem[]>([])
   const selectedAppId = ref<string>('')
-  const version = ref<string>('v3.1.2')
+  const version = ref<string>('v3.1.3')
   const loadingAuth = ref(true)
   const theme = ref<'dark' | 'light'>(
     (localStorage.getItem('aptabase-theme') as 'dark' | 'light') || 'dark',
@@ -51,7 +51,7 @@ export const useAppStore = defineStore('app', () => {
     try {
       user.value = await apiFetch<UserAccount>('/api/_auth/me')
       await loadApps()
-      const ver = await apiFetch<{ version: string }>('/api/version').catch(() => ({ version: 'v3.1.2' }))
+      const ver = await apiFetch<{ version: string }>('/api/version').catch(() => ({ version: 'v3.1.3' }))
       version.value = ver.version
     } catch {
       user.value = null

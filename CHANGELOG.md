@@ -6,6 +6,15 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [3.1.3] - 09/12/2026
+
+### Corrigido
+- **Detalhes Clicáveis em Erros e Falhas (`ErrorsView.vue`)**: Cada linha de erro agora é clicável e abre modal completo com mensagem integral (botão copiar), stack trace (botão copiar), severidade, plataforma/SO/versão do app, SDK, ID da sessão (com botão para abrir diretamente a Linha do Tempo da Sessão), filtro real por período (`24h`/`7d`/`30d`) e paginação (`25` por página).
+- **Versão no Painel (`features.rs`, `stores/app.ts`)**: Atualizada a versão exibida na barra lateral para `v3.1.3`.
+
+### 📊 Métricas de Código
+- **Total**: **9.515 linhas** de código em **39 arquivos-fonte** (`8` `.rs` com **4.048 linhas** · `19` `.vue` com **4.833 linhas** · `11` `.ts` com **561 linhas** · `1` `.css` com **73 linhas**).
+
 ## [3.1.2] - 08/12/2026
 
 ### Corrigido
