@@ -142,7 +142,7 @@ useAutoRefresh(loadActivities, 15_000, () => page.value === 1)
                   <Globe v-else class="w-3.5 h-3.5" />
                   {{ [s.regionName, getCountryName(s.countryCode)].filter(Boolean).join(' · ') }}
                 </span>
-                <span class="inline-flex items-center gap-1"><Smartphone class="w-3 h-3" /> {{ s.deviceModel || s.osName }} {{ s.osVersion }}</span>
+                <span class="inline-flex items-center gap-1"><Smartphone class="w-3 h-3" /> {{ s.deviceModel ? `${s.deviceModel} · ${s.osName} ${s.osVersion}`.trim() : `${s.osName} ${s.osVersion}`.trim() }}</span>
                 <span v-if="s.clientIp" class="inline-flex items-center gap-1 font-mono break-all"><Network class="w-3 h-3" /> {{ s.clientIp }}</span>
                 <span v-if="s.dnsHost" class="inline-flex items-center gap-1 font-mono"><Server class="w-3 h-3" /> {{ s.dnsHost }}</span>
               </div>
