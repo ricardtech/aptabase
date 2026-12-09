@@ -14,8 +14,8 @@ defineProps<{
     >
       <defs>
         <linearGradient id="rtBrandGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#f02e65" />
-          <stop offset="100%" stop-color="#ff6b9d" />
+          <stop offset="0%" stop-color="#2563eb" />
+          <stop offset="100%" stop-color="#60a5fa" />
         </linearGradient>
       </defs>
       <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#rtBrandGrad)" />
