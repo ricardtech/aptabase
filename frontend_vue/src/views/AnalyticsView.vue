@@ -84,38 +84,95 @@ function dateRange() {
   }
 }
 
+function mergeTopLists(lists: TopItem[][], limit: number): TopItem[] {
+  const map = new Map<string, number>()
+  for (const list of lists) {
+    for (const item of list) {
+      map.set(item.name, (map.get(item.name) || 0) + Number(item.value || 0))
+    }
+  }
+  return Array.from(map.entries())
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, limit)
+}
+
 async function loadData() {
-  const appId = store.selectedApp?.id || store.apps[0]?.id
-  if (!appId) return
+  const targetIds = store.selectedAppId
+    ? [store.selectedAppId]
+    : store.apps.map((a) => a.id)
+  if (targetIds.length === 0) return
   loading.value = true
   try {
-    const qs = buildQuery({ appId, ...dateRange() })
-    const [m, p, ev, co, reg, dev, os, ver, src, live, bw] = await Promise.all([
-      apiFetch<KeyMetrics>(`/api/_stats/metrics${qs}`).catch(() => null),
-      apiFetch<PeriodicPoint[]>(`/api/_stats/periodic${qs}`).catch(() => []),
-      apiFetch<TopItem[]>(`/api/_stats/top-events${qs}`).catch(() => []),
-      apiFetch<TopItem[]>(`/api/_stats/top-countries${qs}`).catch(() => []),
-      apiFetch<TopItem[]>(`/api/_stats/top-regions${qs}`).catch(() => []),
-      apiFetch<TopItem[]>(`/api/_stats/top-devices${qs}`).catch(() => []),
-      apiFetch<TopItem[]>(`/api/_stats/top-operatingsystems${qs}`).catch(() => []),
-      apiFetch<TopItem[]>(`/api/_stats/top-appversions${qs}`).catch(() => []),
-      apiFetch<TopItem[]>(`/api/_stats/traffic-sources${qs}`).catch(() => []),
-      apiFetch<unknown[]>(`/api/_stats/live-sessions?appId=${appId}`).catch(() => []),
-      apiFetch<BandwidthRow[]>(`/api/_stats/bandwidth?appId=${appId}`).catch(() => []),
-    ])
-    metrics.value = m
-    topEvents.value = ev.slice(0, 10)
-    topCountries.value = co.slice(0, 10)
-    topRegions.value = reg.slice(0, 10)
-    topDevices.value = dev.slice(0, 10)
-    topOs.value = os.slice(0, 10)
-    topVersions.value = ver.slice(0, 10)
-    trafficSources.value = src.slice(0, 8)
-    liveCount.value = Array.isArray(live) ? live.length : 0
-    bandwidth.value = bw
+    const perApp = await Promise.all(
+      targetIds.map(async (appId) => {
+        const qs = buildQuery({ appId, ...dateRange() })
+        const [m, p, ev, co, reg, dev, os, ver, src, live, bw] = await Promise.all([
+          apiFetch<KeyMetrics>(`/api/_stats/metrics${qs}`).catch(() => null),
+          apiFetch<PeriodicPoint[]>(`/api/_stats/periodic${qs}`).catch(() => []),
+          apiFetch<TopItem[]>(`/api/_stats/top-events${qs}`).catch(() => []),
+          apiFetch<TopItem[]>(`/api/_stats/top-countries${qs}`).catch(() => []),
+          apiFetch<TopItem[]>(`/api/_stats/top-regions${qs}`).catch(() => []),
+          apiFetch<TopItem[]>(`/api/_stats/top-devices${qs}`).catch(() => []),
+          apiFetch<TopItem[]>(`/api/_stats/top-operatingsystems${qs}`).catch(() => []),
+          apiFetch<TopItem[]>(`/api/_stats/top-appversions${qs}`).catch(() => []),
+          apiFetch<TopItem[]>(`/api/_stats/traffic-sources${qs}`).catch(() => []),
+          apiFetch<unknown[]>(`/api/_stats/live-sessions?appId=${appId}`).catch(() => []),
+          apiFetch<BandwidthRow[]>(`/api/_stats/bandwidth?appId=${appId}`).catch(() => []),
+        ])
+        return { m, p, ev, co, reg, dev, os, ver, src, live, bw }
+      }),
+    )
 
+    const sumMetrics: KeyMetrics = {
+      current: { dailyUsers: 0, sessions: 0, events: 0, durationSeconds: 0 },
+      previous: { dailyUsers: 0, sessions: 0, events: 0, durationSeconds: 0 },
+    }
+    let durSum = 0
+    let durCount = 0
+    const periodicMap = new Map<string, PeriodicPoint>()
+    let liveTotal = 0
+    const bwAll: BandwidthRow[] = []
+
+    for (const r of perApp) {
+      if (r.m) {
+        sumMetrics.current.dailyUsers += r.m.current.dailyUsers || 0
+        sumMetrics.current.sessions += r.m.current.sessions || 0
+        sumMetrics.current.events += r.m.current.events || 0
+        if ((r.m.current.durationSeconds || 0) > 0) {
+          durSum += r.m.current.durationSeconds
+          durCount++
+        }
+        sumMetrics.previous.dailyUsers += r.m.previous.dailyUsers || 0
+        sumMetrics.previous.sessions += r.m.previous.sessions || 0
+        sumMetrics.previous.events += r.m.previous.events || 0
+      }
+      for (const pt of r.p) {
+        const cur = periodicMap.get(pt.period) || { period: pt.period, users: 0, sessions: 0, events: 0 }
+        cur.users += pt.users || 0
+        cur.sessions += pt.sessions || 0
+        cur.events += pt.events || 0
+        periodicMap.set(pt.period, cur)
+      }
+      liveTotal += Array.isArray(r.live) ? r.live.length : 0
+      bwAll.push(...r.bw)
+    }
+    if (durCount > 0) sumMetrics.current.durationSeconds = durSum / durCount
+
+    metrics.value = sumMetrics
+    topEvents.value = mergeTopLists(perApp.map((r) => r.ev), 10)
+    topCountries.value = mergeTopLists(perApp.map((r) => r.co), 10)
+    topRegions.value = mergeTopLists(perApp.map((r) => r.reg), 10)
+    topDevices.value = mergeTopLists(perApp.map((r) => r.dev), 10)
+    topOs.value = mergeTopLists(perApp.map((r) => r.os), 10)
+    topVersions.value = mergeTopLists(perApp.map((r) => r.ver), 10)
+    trafficSources.value = mergeTopLists(perApp.map((r) => r.src), 8)
+    liveCount.value = liveTotal
+    bandwidth.value = bwAll
+
+    const pSorted = Array.from(periodicMap.values()).sort((a, b) => a.period.localeCompare(b.period))
     await nextTick()
-    renderChart(p)
+    renderChart(pSorted)
   } finally {
     loading.value = false
   }
@@ -168,7 +225,7 @@ function renderChart(rows: PeriodicPoint[]) {
   })
 }
 
-watch([() => store.selectedApp?.id, period], loadData)
+watch([() => store.selectedAppId, () => store.apps.length, period], loadData)
 onMounted(loadData)
 useAutoRefresh(loadData, 30_000)
 </script>
@@ -179,7 +236,7 @@ useAutoRefresh(loadData, 30_000)
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Visão geral</h1>
         <p class="text-sm text-muted-foreground">
-          Telemetria e engajamento de {{ store.selectedApp?.name || '—' }}.
+          Telemetria e engajamento de {{ store.selectedAppId ? store.selectedApp?.name : 'Todos os Aplicativos' }}.
         </p>
       </div>
       <select v-model="period" class="rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium">

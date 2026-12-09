@@ -54,7 +54,8 @@ watch(
 const groupedApps = computed(() => groupAppsByCategory(store.apps))
 
 function appPath(sub: string) {
-  const id = store.selectedApp?.id
+  const isObs = ['analytics', 'activity', 'usage', 'monitors'].includes(sub)
+  const id = isObs ? store.selectedAppId : (store.selectedAppId || store.selectedApp?.id)
   return id ? `/${id}/${sub}` : `/${sub}`
 }
 
