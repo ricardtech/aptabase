@@ -134,3 +134,20 @@ export function isValidMediaTitle(val: string): boolean {
   if (/\/(live|movie|series)\//i.test(trimmed)) return false
   return true
 }
+
+export function hasStreamingTelemetry(
+  appCategory: string,
+  appName: string,
+  propsList: Array<{ stringKey?: string }>,
+  eventsList: Array<{ name?: string }>,
+): boolean {
+  if (appCategory !== 'android') return false
+  const nameLower = (appName || '').toLowerCase()
+  if (/(play\s*max|playmax|ibo|youtivi|max\s*vision|iptv)/i.test(nameLower)) return true
+  const hasStreamProp = propsList.some((p) => {
+    const k = (p.stringKey || '').toLowerCase().trim()
+    return ['canal', 'nome do canal', '📺 canal', 'série', 'serie', 'título da série', 'nome da série', 'filme', 'título do filme', 'nome do filme', 'stream url', 'stream_url'].includes(k)
+  })
+  if (hasStreamProp) return true
+  return eventsList.some((e) => /(reproduzir\s+(canal|filme|série|serie|episódio|episodio)|play_(channel|movie|series))/i.test(e.name || ''))
+}

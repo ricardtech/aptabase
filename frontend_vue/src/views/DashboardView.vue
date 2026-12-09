@@ -5,10 +5,12 @@ import { useAppStore } from '../stores/app'
 import { apiFetch, buildQuery } from '../lib/api'
 import { formatDuration } from '../lib/format'
 import { getCountryFlagUrl, getCountryName } from '../lib/countries'
+import { getAppCategory } from '../lib/app-categories'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { Chart, registerables } from 'chart.js'
 import {
   extractChampionship,
+  hasStreamingTelemetry,
   isChannelPropertyKey,
   isMatchTitle,
   isSportsChannel,
@@ -137,6 +139,12 @@ async function loadDashboard() {
     loading.value = false
   }
 }
+
+const showStreamingWidgets = computed(() => {
+  const app = store.selectedApp
+  if (!app) return false
+  return hasStreamingTelemetry(getAppCategory(app), app.name, allProps.value, topEvents.value)
+})
 
 const sportsFiltered = computed(() => {
   const grouped = new Map<string, number>()
@@ -426,8 +434,8 @@ useAutoRefresh(loadDashboard, 15_000)
       </div>
     </div>
 
-    <!-- Linha 4: Dispositivos (Por modelo) + Top Campeonatos & Jogos ao Vivo -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Linha 4: Dispositivos (Por modelo) + Top Campeonatos & Jogos ao Vivo (somente APK Streaming) -->
+    <div class="grid grid-cols-1 gap-4" :class="showStreamingWidgets ? 'lg:grid-cols-2' : ''">
       <div class="rounded-xl border border-border bg-card p-5 space-y-3 overflow-x-auto">
         <div class="flex items-center justify-between">
           <h3
@@ -470,7 +478,7 @@ useAutoRefresh(loadDashboard, 15_000)
         </table>
       </div>
 
-      <div class="rounded-xl border border-border bg-card p-5 space-y-3">
+      <div v-if="showStreamingWidgets" class="rounded-xl border border-border bg-card p-5 space-y-3">
         <h3 class="text-base font-semibold flex items-center gap-1.5"><Trophy class="w-4 h-4 text-blue-400" /> Top Campeonatos &amp; Jogos ao Vivo</h3>
         <div class="flex flex-wrap gap-1.5 text-sm">
           <button
@@ -495,9 +503,9 @@ useAutoRefresh(loadDashboard, 15_000)
       </div>
     </div>
 
-    <!-- Linha 5: Top Filmes, Séries & TV + Eventos + Versões do App -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="rounded-xl border border-border bg-card p-5 space-y-3">
+    <!-- Linha 5: Top Filmes, Séries & TV (somente APK Streaming) + Eventos + Versões do App -->
+    <div class="grid grid-cols-1 gap-4" :class="showStreamingWidgets ? 'lg:grid-cols-2' : ''">
+      <div v-if="showStreamingWidgets" class="rounded-xl border border-border bg-card p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-semibold flex items-center gap-1.5"><Film class="w-4 h-4 text-blue-400" /> Top Filmes, Séries &amp; TV</h3>
           <span class="text-sm text-muted-foreground">Visualizações</span>
