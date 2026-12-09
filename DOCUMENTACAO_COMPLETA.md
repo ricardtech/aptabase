@@ -905,8 +905,8 @@ Container: `analytics-aptabase-kvcjxo-aptabase-1` (porta `8080` → Traefik → 
 
 ```bash
 cd /home/alaxricard/Documentos/Projetos/Aptabase
-docker build --target final -t alaxricard/aptabase:3.1.0 -t alaxricard/aptabase:latest .
-docker push alaxricard/aptabase:3.1.0
+docker build --target final -t alaxricard/aptabase:3.1.2 -t alaxricard/aptabase:latest .
+docker push alaxricard/aptabase:3.1.2
 docker push alaxricard/aptabase:latest
 ```
 
@@ -977,7 +977,7 @@ docker run -d --name aptabase-ch-test \
 
 ## 19. Estado Atual e Próximos Passos
 
-### 19.1 Estado atual (`08/12/2026` — `v3.1.0`)
+### 19.1 Estado atual (`08/12/2026` — `v3.1.2`)
 
 - ✅ **Nova stack `backend_rust/` + `frontend_vue/` compilada, testada e validada localmente em `http://localhost:8085`**
 - ✅ **Conectada aos endpoints TLS gerenciados:** PostgreSQL (`pg.ricardtech.top:5432?sslmode=require`), ClickHouse (`https://click.ricardtech.top`, banco `aptabase_events`) e monitor Redis (`redis.ricardtech.top:6379`)
@@ -1162,11 +1162,11 @@ Medidas em 08/12/2026 para a **v3.1.0** (excluindo `node_modules`, `target`, `di
 
 | Extensão | Arquivos | Linhas |
 |---|---:|---:|
-| `.rs` (Backend Rust Axum + Testes) | 8 | 4.033 |
-| `.vue` (Páginas e Componentes Vue 3) | 19 | 4.331 |
+| `.rs` (Backend Rust Axum + Testes) | 8 | 4.048 |
+| `.vue` (Páginas e Componentes Vue 3) | 19 | 4.513 |
 | `.ts` (Router, Pinia, Classificadores, API) | 11 | 544 |
 | `.css` (Tema Appwrite Tailwind) | 1 | 73 |
-| **Total (Rust + Vue 3)** | **39** | **8.981** |
+| **Total (Rust + Vue 3)** | **39** | **9.178** |
 
 *(O histórico completo da stack anterior `.NET + React + .liquid` permanece preservado nas tags Git `v3.0.5` e `v3.1.0`.)*
 

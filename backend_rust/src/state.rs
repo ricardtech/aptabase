@@ -133,17 +133,32 @@ impl AppState {
     }
 
     pub fn load_coordinates(etc_dir: &std::path::Path) -> Arc<HashMap<String, (f64, f64)>> {
+        #[derive(serde::Deserialize)]
+        struct LatLng {
+            lat: f64,
+            lng: f64,
+        }
         let path = etc_dir.join("geoip").join("coordinates.json");
         let Ok(raw) = std::fs::read_to_string(&path) else {
             return Arc::new(HashMap::new());
         };
-        let parsed: HashMap<String, Vec<f64>> = serde_json::from_str(&raw).unwrap_or_default();
-        let mut out = HashMap::with_capacity(parsed.len());
-        for (k, v) in parsed {
-            if v.len() >= 2 {
-                out.insert(k, (v[0], v[1]));
+        let parsed: HashMap<String, HashMap<String, LatLng>> = match serde_json::from_str(&raw) {
+            Ok(p) => p,
+            Err(err) => {
+                tracing::error!("Falha ao parsear coordinates.json: {}", err);
+                return Arc::new(HashMap::new());
+            }
+        };
+        let mut out = HashMap::new();
+        for (cc, regions) in parsed {
+            for (region, coords) in regions {
+                out.entry(cc.clone()).or_insert((coords.lat, coords.lng));
+                if !region.is_empty() {
+                    out.insert(format!("{cc}|{region}"), (coords.lat, coords.lng));
+                }
             }
         }
+        tracing::info!("Coordenadas GeoIP carregadas: {} entradas", out.len());
         Arc::new(out)
     }
 

@@ -252,7 +252,15 @@ useAutoRefresh(loadData, 30_000)
         <div v-else class="space-y-3">
           <div v-for="c in topCountries.slice(0, 6)" :key="c.name" class="space-y-1">
             <div class="flex justify-between text-sm">
-              <span>{{ c.name }}</span>
+              <span class="inline-flex items-center gap-2">
+                <img
+                  v-if="getCountryFlagUrl(c.name)"
+                  :src="getCountryFlagUrl(c.name)"
+                  class="w-4 h-4 rounded-full object-cover shrink-0"
+                  :alt="getCountryName(c.name)"
+                />
+                <span>{{ getCountryName(c.name) }}</span>
+              </span>
               <span class="font-mono">{{ Math.round(c.value) }}</span>
             </div>
             <div class="h-1.5 rounded-full bg-secondary overflow-hidden">

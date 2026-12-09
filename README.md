@@ -6,7 +6,7 @@
   <h3 align="center">Aptabase (Tradução PT-BR - Ricard Tech)</h3>
 
   <p align="center">
-    <strong>Aptabase v3.1.0</strong> — Telemetria e Analytics para Aplicativos e Websites.
+    <strong>Aptabase v3.1.2</strong> — Telemetria e Analytics para Aplicativos e Websites.
     <br />
     Código Aberto. Focado em Privacidade. Leve e Simples.
     <br />
@@ -15,7 +15,7 @@
   </p>
 </div>
 
-# 📌 Sobre a Versão v3.1.0 (Migração Paralela Rust + Vue 3)
+# 📌 Sobre a Versão v3.1.2 (Stack Rust + Vue 3 + Bun)
 
 Esta versão adiciona a nova arquitetura paralela de alta eficiência em **`backend_rust/`** (`Axum` + `Tokio` + `SQLx` + ClickHouse HTTP + `maxminddb`) e **`frontend_vue/`** (`Vue 3` + `Pinia` + `Tailwind` + `Chart.js`), mantendo `src/` (.NET + React) preservado até a virada final em produção.
 
@@ -29,7 +29,7 @@ Esta é a versão mais completa do Aptabase, com layout inspirado no Appwrite Co
 - **Rotas & Seletor Unificados**: Todas as rotas `/:id/*` restauradas, `+ Adicionar app` movido para o rodapé do `AppSelector` e 18 ícones locais de frameworks em `/tools/`.
 - **100% em Português do Brasil e Dados Reais**: Conectividade total ao ClickHouse e PostgreSQL sem dados simulados.
 
-## 📦 Stack Tecnológica (v3.1.0)
+## 📦 Stack Tecnológica (v3.1.2)
 
 - **Frontend (`frontend_vue/`)**: **Vue 3** (`<script setup>` + TypeScript + Pinia + Tailwind CSS + Chart.js), compilado com **Bun**
 - **Backend (`backend_rust/`)**: **Rust** (`Axum` + `Tokio` + `SQLx` + ClickHouse HTTP + `maxminddb` mmap GeoIP + `Moka`)
@@ -126,7 +126,7 @@ services:
       retries: 5
 
   aptabase:
-    image: alaxricard/aptabase:3.0.2
+    image: alaxricard/aptabase:3.1.2
     restart: always
     ports:
       - "127.0.0.1:8190:8080"

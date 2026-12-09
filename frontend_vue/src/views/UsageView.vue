@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
 import { apiFetch, buildQuery } from '../lib/api'
 import { formatDuration } from '../lib/format'
+import { getCountryFlagUrl, getCountryName } from '../lib/countries'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { Layers, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 
@@ -155,7 +156,15 @@ useAutoRefresh(load, 60_000)
         <div v-else class="space-y-3">
           <div v-for="item in topItems.slice(0, 15)" :key="item.name" class="space-y-1">
             <div class="flex justify-between text-sm">
-              <span class="font-medium truncate pr-4">{{ item.name }}</span>
+              <span class="font-medium truncate pr-4 inline-flex items-center gap-2">
+                <img
+                  v-if="tab === 'paises' && getCountryFlagUrl(item.name)"
+                  :src="getCountryFlagUrl(item.name)"
+                  class="w-4 h-4 rounded-full object-cover shrink-0"
+                  :alt="getCountryName(item.name)"
+                />
+                <span>{{ tab === 'paises' ? getCountryName(item.name) : item.name }}</span>
+              </span>
               <span class="font-mono text-muted-foreground">{{ Math.round(item.value).toLocaleString('pt-BR') }}</span>
             </div>
             <div class="h-2 rounded-full bg-secondary overflow-hidden">

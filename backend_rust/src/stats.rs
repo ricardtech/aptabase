@@ -696,7 +696,7 @@ pub async fn live_session_details(
             argMaxMerge(os_name) AS osName,
             argMaxMerge(os_version) AS osVersion,
             groupArrayMerge(events_name) AS eventsName,
-            groupArrayMerge(events_timestamp) AS eventsTimestamp,
+            arrayMap(t -> formatDateTime(t, '%Y-%m-%dT%H:%i:%SZ'), groupArrayMerge(events_timestamp)) AS eventsTimestamp,
             groupArrayMerge(events_string_props) AS eventsStringProps,
             groupArrayMerge(events_numeric_props) AS eventsNumericProps
          FROM sessions_live_v1

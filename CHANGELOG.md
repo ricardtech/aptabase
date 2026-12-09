@@ -6,6 +6,21 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [3.1.2] - 08/12/2026
+
+### Corrigido
+- **Notificador de Atualização Pós-Deploy (`ConsoleLayout.vue`)**: Checagem automática a cada `45s` do hash de bundle em `/` com pop-up para recarregar e reconhecimento persistido em `localStorage` após clique.
+- **Linha do Tempo da Sessão (`LiveSessionDetailsView.vue`, `stats.rs`)**:
+  - Ordenação cronológica real (`mais antigo → mais recente`) para corrigir a ordem aleatória do `groupArrayMerge` do ClickHouse.
+  - Timestamps retornados com sufixo UTC `Z` (`formatDateTime(..., '%Y-%m-%dT%H:%i:%SZ')`) para conversão correta ao fuso horário local (`America/Sao_Paulo`).
+  - Auto-refresh a cada `60s` com rolagem fixa para o final da página (`scrollToBottom`), resolução do nome do usuário no subtítulo e tradução de chaves/valores (`install_id` → `ID de Instalação`, `Stream URL` → `URL da Transmissão`, `Live` → `Ao Vivo`).
+- **Mapa Ao Vivo (`state.rs`)**: Corrigido o parser de `etc/geoip/coordinates.json` (estrutura aninhada `{ pais: { regiao: { lat, lng } } }`) para plotar corretamente os pontos verdes ativos no mapa mundial.
+- **Contagem Numérica em `Top Filmes, Séries & TV` (`DashboardView.vue`)**: Conversão explícita `Number(r.events || 0)` eliminando zeros à esquerda (`023` → `23`).
+- **Países com Bandeira Redonda & Nome Completo (`AnalyticsView.vue`, `UsageView.vue`)**: Card `Top países` e aba `Países` passaram a exibir bandeira circular + nome em português (`Brasil`) via `countries.ts`.
+
+### 📊 Métricas de Código
+- **Total**: **9.178 linhas** de código em **39 arquivos-fonte** (`8` `.rs` com **4.048 linhas** · `19` `.vue` com **4.513 linhas** · `11` `.ts` com **544 linhas** · `1` `.css` com **73 linhas**).
+
 ## [3.1.1] - 08/12/2026
 
 ### Removido

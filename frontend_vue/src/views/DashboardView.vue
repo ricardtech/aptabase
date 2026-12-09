@@ -164,7 +164,7 @@ const sportsFiltered = computed(() => {
       }
     }
 
-    if (label) grouped.set(label, (grouped.get(label) || 0) + r.events)
+    if (label) grouped.set(label, (grouped.get(label) || 0) + Number(r.events || 0))
   }
   return Array.from(grouped.entries())
     .sort((a, b) => b[1] - a[1])
@@ -199,7 +199,7 @@ const vodFiltered = computed(() => {
       }
     }
 
-    if (match && v) grouped.set(v, (grouped.get(v) || 0) + r.events)
+    if (match && v) grouped.set(v, (grouped.get(v) || 0) + Number(r.events || 0))
   }
   return Array.from(grouped.entries())
     .sort((a, b) => b[1] - a[1])

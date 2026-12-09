@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter, RouterLink, RouterView } from 'vue-router'
 import { useAppStore } from '../stores/app'
+import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { CATEGORY_META, groupAppsByCategory } from '../lib/app-categories'
 import {
   LayoutGrid,
@@ -88,6 +89,43 @@ async function handleLogout() {
   await store.logout()
   router.push('/auth')
 }
+
+const currentBundle = document.querySelector('script[src*="/assets/index-"]')?.getAttribute('src')?.match(/index-([A-Za-z0-9_-]+)\.js/)?.[1] || ''
+const pendingBundle = ref('')
+const showUpdateBanner = ref(false)
+
+async function checkDeployUpdate() {
+  if (!currentBundle) return
+  try {
+    const res = await fetch(`/?_t=${Date.now()}`, { cache: 'no-store' })
+    if (!res.ok) return
+    const html = await res.text()
+    const nextBundle = html.match(/index-([A-Za-z0-9_-]+)\.js/)?.[1] || ''
+    if (!nextBundle || nextBundle === currentBundle) return
+    if (localStorage.getItem('aptabase_acked_bundle') === nextBundle) return
+    pendingBundle.value = nextBundle
+    showUpdateBanner.value = true
+  } catch {
+    // silenciar falhas transitórias de rede durante checagem em background
+  }
+}
+
+function applyUpdate() {
+  if (pendingBundle.value) {
+    localStorage.setItem('aptabase_acked_bundle', pendingBundle.value)
+  }
+  showUpdateBanner.value = false
+  window.location.reload()
+}
+
+function dismissUpdate() {
+  if (pendingBundle.value) {
+    localStorage.setItem('aptabase_acked_bundle', pendingBundle.value)
+  }
+  showUpdateBanner.value = false
+}
+
+useAutoRefresh(checkDeployUpdate, 45_000)
 </script>
 
 <template>
@@ -385,6 +423,32 @@ async function handleLogout() {
           </button>
         </div>
       </form>
+    </div>
+
+    <!-- Banner de Nova Atualização Pós-Deploy -->
+    <div
+      v-if="showUpdateBanner"
+      class="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-blue-500/40 bg-card p-4 shadow-2xl space-y-3"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-sm font-semibold text-foreground">Nova atualização disponível</div>
+          <p class="text-xs text-muted-foreground mt-0.5">
+            Uma nova versão do painel foi publicada. Atualize a página para carregar as melhorias.
+          </p>
+        </div>
+        <button @click="dismissUpdate" class="p-1 text-muted-foreground hover:text-foreground" title="Fechar">
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button @click="dismissUpdate" class="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-secondary">
+          Depois
+        </button>
+        <button @click="applyUpdate" class="rounded-lg bg-blue-600 hover:bg-blue-500 text-white px-3.5 py-1.5 text-xs font-medium">
+          Atualizar página
+        </button>
+      </div>
     </div>
   </div>
 </template>
