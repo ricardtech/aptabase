@@ -6,6 +6,19 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [3.1.5] - 11/12/2026
+
+### Adicionado
+- **Seletor de Aplicativo no Cabeçalho Mobile (`ConsoleLayout.vue`)**: Adicionado dropdown categorizado interativo diretamente no cabeçalho mobile (`<header class="lg:hidden">`), permitindo alternar entre `Todos os Aplicativos` e qualquer aplicativo ou criar um novo app diretamente pelo celular.
+- **Versão do Aplicativo no Histórico de Sessões (`ActivityView.vue`)**: Cada sessão listada em **Atividade** agora exibe o badge com a versão do aplicativo (`s.appVersion`, ex.: `v7.2.7`) diretamente na linha, sem exigir abertura da Linha do Tempo da Sessão.
+
+### Corrigido
+- **Navegação de Seções Específicas sem App Selecionado (`ConsoleLayout.vue`)**: Clicar em **Configurações**, **Painel**, **Visualização ao Vivo**, **Usuários e Sessões**, **Funis de Conversão**, **Erros e Falhas**, **Exportar** ou **Instruções** estando em `Todos os Aplicativos` não redireciona mais silenciosamente para o primeiro app (`CDN Proxy`); agora abre um modal para escolher explicitamente o aplicativo desejado.
+- **Versão no Painel (`features.rs`, `stores/app.ts`)**: Atualizada para `v3.1.5`.
+
+### 📊 Métricas de Código
+- **Total**: **9.667 linhas** de código em **39 arquivos-fonte** (`8` `.rs` com **4.056 linhas** · `19` `.vue` com **4.977 linhas** · `11` `.ts` com **561 linhas** · `1` `.css` com **73 linhas**).
+
 ## [3.1.4] - 09/12/2026
 
 ### Corrigido

@@ -143,6 +143,12 @@ useAutoRefresh(loadActivities, 15_000, () => page.value === 1)
                   {{ [s.regionName, getCountryName(s.countryCode)].filter(Boolean).join(' · ') }}
                 </span>
                 <span class="inline-flex items-center gap-1"><Smartphone class="w-3 h-3" /> {{ s.deviceModel ? `${s.deviceModel} · ${s.osName} ${s.osVersion}`.trim() : `${s.osName} ${s.osVersion}`.trim() }}</span>
+                <span
+                  v-if="s.appVersion && s.appVersion !== 'Desconhecida'"
+                  class="inline-flex items-center rounded border border-border bg-secondary/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground"
+                >
+                  {{ s.appVersion.startsWith('v') ? s.appVersion : `v${s.appVersion}` }}
+                </span>
                 <span v-if="s.clientIp" class="inline-flex items-center gap-1 font-mono break-all"><Network class="w-3 h-3" /> {{ s.clientIp }}</span>
                 <span v-if="s.dnsHost" class="inline-flex items-center gap-1 font-mono"><Server class="w-3 h-3" /> {{ s.dnsHost }}</span>
               </div>
