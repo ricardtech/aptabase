@@ -6,7 +6,7 @@
   <h3 align="center">Aptabase (Tradução PT-BR - Ricard Tech)</h3>
 
   <p align="center">
-    <strong>Aptabase v3.1.2</strong> — Telemetria e Analytics para Aplicativos e Websites.
+    <strong>Aptabase v3.1.7</strong> — Telemetria e Analytics para Aplicativos e Websites.
     <br />
     Código Aberto. Focado em Privacidade. Leve e Simples.
     <br />

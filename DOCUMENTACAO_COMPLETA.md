@@ -1,11 +1,11 @@
 # 📘 Documentação Oficial Completa — Aptabase (Ecossistema Ricard Tech)
 
-> **Versão Documentada**: **`v3.1.0`** (Nova Stack Paralela **Rust `Axum` + Vue 3 `Bun`** + Paginação Real + Paridade 1:1)
-> **Imagem Docker Oficial**: `alaxricard/aptabase:3.1.0` (`alaxricard/aptabase:latest` via `Dockerfile.rust-vue`)  
+> **Versão Documentada**: **`v3.1.7`** (Nova Stack Paralela **Rust `Axum` + Vue 3 `Bun`** + Paginação Real + Paridade 1:1 + PWA Instalável + Limpeza de Erros no ClickHouse)
+> **Imagem Docker Oficial**: `alaxricard/aptabase:3.1.7` (`alaxricard/aptabase:latest` via `Dockerfile`)  
 > **Repositórios (Triplo-Push)**: GitHub (`ricardtech/aptabase`) · GitLab (`ricard-tech/aptabase`) · Forgejo (`RicardTech/Aptabase`)  
 > **Servidor de Produção**: `srv01br` (82.38.28.209) — Dokploy + Postgres Central + Traefik + Cloudflare  
 > **Domínio de Produção**: `telemetry.ricardtech.top`  
-> **Última Atualização**: 08/12/2026  
+> **Última Atualização**: 22/12/2026  
 > **Público-Alvo**: Fundador/Operador, Engenheiros e **qualquer Assistente de IA** (ChatGPT, Claude, OpenCode, Gemini, Cursor, Windsurf, etc.) que assuma o desenvolvimento ou manutenção deste projeto em uma nova sessão **sem acesso ao histórico de conversas anteriores**.
 
 ---
@@ -1169,6 +1169,39 @@ Medidas em 08/12/2026 para a **v3.1.0** (excluindo `node_modules`, `target`, `di
 | **Total (Rust + Vue 3)** | **39** | **9.178** |
 
 *(O histórico completo da stack anterior `.NET + React + .liquid` permanece preservado nas tags Git `v3.0.5` e `v3.1.0`.)*
+
+---
+
+## 22. Atualização v3.1.6 — PWA Instalável & Identidade Visual (21/12/2026)
+
+### 22.1 Causa Raiz
+O frontend Vue 3 (`frontend_vue/`) não possuía `manifest.webmanifest`, ícones PNG nas dimensões exigidas pelo Chromium (`192x192` e `512x512`), `apple-touch-icon.png` (`180x180`) nem Service Worker (`sw.js`) registrado, impedindo o navegador de exibir o botão nativo de instalação (omnibox / menu "Instalar aplicativo") e a logo oficial no prompt.
+
+### 22.2 Arquivos Criados e Alterados
+- `frontend_vue/public/icon-192.png`, `frontend_vue/public/icon-512.png`, `frontend_vue/public/apple-touch-icon.png`: Gerados via `rsvg-convert` a partir de `frontend_vue/public/favicon.svg`.
+- `frontend_vue/public/manifest.webmanifest`: Manifest PWA com `id: "/"`, `start_url: "/"`, `scope: "/"`, `display: "standalone"`, `theme_color: "#06080d"` e ícones `192x192` e `512x512` (`any` e `maskable` separados).
+- `frontend_vue/public/sw.js`: Service Worker com precache dos assets estáticos PWA (`install`), limpeza de caches obsoletos (`activate`) e tratamento seguro de requisições `GET` sem interceptar `/api/`.
+- `frontend_vue/index.html`: Inclusão de `<link rel="manifest" href="/manifest.webmanifest">`, `<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">`, `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">` e meta tags `theme-color`, `mobile-web-app-capable` e `apple-mobile-web-app-*`.
+- `frontend_vue/src/main.ts`: Registro automático de `/sw.js` no evento `load`.
+- **Métricas de Código (`v3.1.6`)**: **10.243 linhas** de código em **55 arquivos-fonte** (`19` `.vue` · `12` `.ts` · `8` `.sql` · `8` `.rs` · `3` `.cs`).
+
+---
+
+## 23. Atualização v3.1.7 — Botão "Limpar Erros" & Exclusão Direta no ClickHouse (22/12/2026)
+
+### 23.1 Causa Raiz e Arquitetura ClickHouse
+- A tela **Erros e Falhas** (`ErrorsView.vue`) não possuía ação na interface para limpar erros acumulados de uma aplicação, exigindo acesso manual ao ClickHouse (`aptabase_events.error_events`).
+- Esclarecimento estrutural do schema `aptabase_events`:
+  - `error_events`: Tabela de destino exclusiva para erros e falhas ingeridos via SDK.
+  - `events`: Tabela principal de eventos de telemetria normais (ex.: inicialização, navegação, ações).
+  - `sessions_live_v1` e `monthly_usage_v1`: **Views** do ClickHouse que agregam dados diretamente de `events` (nenhum serviço grava diretamente nessas Views).
+
+### 23.2 Arquivos Alterados e Comportamento Técnico
+- `backend_rust/src/state.rs`: Adicionado método `pub async fn ch_exec(&self, sql: &str) -> Result<(), String>` para executar comandos DDL/DML no ClickHouse via `reqwest` com Basic Auth e validação de status HTTP.
+- `backend_rust/src/stats.rs`: Adicionado handler `pub async fn clear_app_errors(State(state), user: AuthUser, Path(app_id))` que valida permissão com `check_app_access`, escapa `app_id` com `escape_ch_string` e executa `ALTER TABLE error_events DELETE WHERE app_id = '{aid}' SETTINGS mutations_sync = 1` para garantir exclusão síncrona antes da resposta `200 OK` (`{ "success": true }`).
+- `backend_rust/src/main.rs`: Rota `/api/v0/apps/:appId/errors` atualizada para aceitar `.get(stats::get_app_errors).delete(stats::clear_app_errors)`.
+- `frontend_vue/src/views/ErrorsView.vue`: Adicionado ícone `Trash2` (`lucide-vue-next`), estado reativo `clearing`, função `clearAllErrors()` com diálogo `window.confirm` executando `DELETE /api/v0/apps/${appId}/errors` seguido de `load()`, e botão **Limpar Erros** no cabeçalho (desabilitado durante carregamento/limpeza ou quando não há erros listados).
+- **Métricas de Código (`v3.1.7`)**: **10.240 linhas** de código em **57 arquivos-fonte** (`19` `.vue` · `12` `.ts` · `10` `.cs` · `8` `.rs` · `8` `.sql`).
 
 ---
 

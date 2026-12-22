@@ -189,7 +189,7 @@ async fn main() {
             get(stats::historical_sessions),
         )
         .route("/api/_stats/bandwidth", get(stats::get_bandwidth))
-        .route("/api/v0/apps/:appId/errors", get(stats::get_app_errors))
+        .route("/api/v0/apps/:appId/errors", get(stats::get_app_errors).delete(stats::clear_app_errors))
         .route(
             "/api/v0/apps/:appId/errors/types",
             get(stats::get_app_error_types),

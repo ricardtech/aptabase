@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { X, Copy, Check, ExternalLink, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-vue-next'
+import { X, Copy, Check, ExternalLink, ChevronLeft, ChevronRight, AlertTriangle, Trash2 } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
 import { apiFetch } from '../lib/api'
 
@@ -34,7 +34,22 @@ const pageSize = 25
 
 const selectedError = ref<ErrorItem | null>(null)
 const detailLoading = ref(false)
+const clearing = ref(false)
 const copiedField = ref('')
+
+async function clearAllErrors() {
+  const appId = store.selectedApp?.id
+  if (!appId || clearing.value) return
+  if (!window.confirm('Tem certeza que deseja limpar todos os erros e falhas deste aplicativo no ClickHouse?')) return
+  clearing.value = true
+  try {
+    await apiFetch(`/api/v0/apps/${appId}/errors`, { method: 'DELETE' })
+    errors.value = []
+    selectedError.value = null
+  } finally {
+    clearing.value = false
+  }
+}
 
 async function load() {
   const appId = store.selectedApp?.id
@@ -153,9 +168,20 @@ onUnmounted(() => {
 
 <template>
   <div class="space-y-5">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight">Erros e Falhas</h1>
-      <p class="text-sm text-muted-foreground">Rastreie e depure erros, falhas e exceções do seu aplicativo — clique em qualquer ocorrência para ver os detalhes completos</p>
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">Erros e Falhas</h1>
+        <p class="text-sm text-muted-foreground">Rastreie e depure erros, falhas e exceções do seu aplicativo — clique em qualquer ocorrência para ver os detalhes completos</p>
+      </div>
+      <button
+        v-if="errors.length > 0"
+        @click="clearAllErrors"
+        :disabled="clearing"
+        class="inline-flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-sm font-medium text-destructive transition hover:bg-destructive/20 disabled:opacity-50"
+      >
+        <Trash2 class="h-4 w-4" />
+        {{ clearing ? 'Limpando...' : 'Limpar Erros' }}
+      </button>
     </div>
 
     <!-- Barra de Filtros -->

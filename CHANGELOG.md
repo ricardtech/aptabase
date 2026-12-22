@@ -6,6 +6,28 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [3.1.7] - 22/12/2026
+
+### Adicionado
+- **Botão "Limpar Erros" na tela Erros e Falhas (`ErrorsView.vue`)**: Adicionado botão vermelho de ação destrutiva no cabeçalho da página com confirmação explícita (`window.confirm`) e estado de carregamento (`clearing`) para remover todos os registros de erro da aplicação selecionada diretamente do ClickHouse e recarregar a listagem.
+- **Endpoint `DELETE /api/v0/apps/:appId/errors` (`backend_rust/src/stats.rs` & `main.rs`)**: Novo handler `clear_app_errors` protegido por `check_app_access`, que executa `ALTER TABLE error_events DELETE WHERE app_id = '{aid}' SETTINGS mutations_sync = 1` garantindo exclusão síncrona no ClickHouse antes de retornar `200 OK`.
+- **Helper `AppState::ch_exec` (`backend_rust/src/state.rs`)**: Método dedicado para execução de comandos DDL/DML no ClickHouse via HTTP Basic Auth com tratamento explícito de status e corpo de erro.
+
+### Corrigido
+- **Limpeza de `aptabase_events.error_events` no ClickHouse**: Truncamento dos registros históricos residuais na tabela `error_events` em produção (`srv01br`), restando apenas os eventos normais de telemetria em `aptabase_events.events` (a partir dos quais as Views `sessions_live_v1` e `monthly_usage_v1` calculam as sessões ao vivo e o uso mensal).
+
+### 📊 Métricas de Código
+- **Total**: **10.240 linhas** de código em **57 arquivos-fonte** (`19` `.vue` · `12` `.ts` · `10` `.cs` · `8` `.rs` · `8` `.sql`).
+
+## [3.1.6] - 21/12/2026
+
+### 📊 Métricas de Código
+- **Total**: **10.243 linhas** de código em **55 arquivos-fonte** (`19` `.vue` · `12` `.ts` · `8` `.sql` · `8` `.rs` · `3` `.cs`).
+
+### Corrigido / Adicionado
+- **PWA Completo (`frontend_vue/public/`)**: Criados `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png` e `apple-touch-icon.png` a partir da logo oficial.
+- **Metadados & Registro (`index.html`, `src/main.ts`)**: Adicionadas tags `manifest`, `apple-touch-icon`, `theme-color` e registro automático do Service Worker `/sw.js`.
+
 ## [3.1.5] - 11/12/2026
 
 ### Adicionado

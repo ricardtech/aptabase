@@ -711,6 +711,26 @@ pub async fn live_session_details(
     }
 }
 
+pub async fn clear_app_errors(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(app_id): Path<String>,
+) -> Response {
+    if let Err(r) = check_app_access(&state, &user, &app_id).await {
+        return r;
+    }
+    let aid = escape_ch_string(&app_id);
+    let sql = format!("ALTER TABLE error_events DELETE WHERE app_id = '{aid}' SETTINGS mutations_sync = 1");
+    match state.ch_exec(&sql).await {
+        Ok(()) => Json(serde_json::json!({ "success": true })).into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": err })),
+        )
+            .into_response(),
+    }
+}
+
 pub async fn historical_sessions(
     State(state): State<AppState>,
     user: AuthUser,

@@ -269,6 +269,30 @@ impl AppState {
         Ok(parsed.data)
     }
 
+    /// Executa um comando DDL/DML no ClickHouse (ex: ALTER TABLE ... DELETE).
+    pub async fn ch_exec(&self, sql: &str) -> Result<(), String> {
+        let url = format!(
+            "{}/?database={}",
+            self.config.clickhouse_url,
+            urlencoding::encode(&self.config.clickhouse_database)
+        );
+        let mut req = self.http.post(&url).body(sql.trim().to_string());
+        if let Some(auth) = self.clickhouse_auth_header() {
+            req = req.header("Authorization", auth);
+        }
+        let resp = req
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await
+            .map_err(|e| format!("ClickHouse exec error: {e}"))?;
+        let status = resp.status();
+        if !status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            return Err(format!("ClickHouse status {status}: {text}"));
+        }
+        Ok(())
+    }
+
     /// Insere linhas no ClickHouse via `INSERT INTO <table> FORMAT JSONEachRow`.
     pub async fn ch_insert_json_rows<T: Serialize>(
         &self,
