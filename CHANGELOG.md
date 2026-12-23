@@ -6,6 +6,14 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ---
 
+## [3.1.8] - 23/12/2026
+
+### Melhorado
+- **Botão "Voltar" Fixo no Scroll em `LiveSessionDetailsView.vue`**: Cabeçalho da **Linha do Tempo da Sessão** agora utiliza `sticky top-0 z-20` com fundo translúcido (`bg-background/95 backdrop-blur`), mantendo o botão **Voltar** sempre acessível mesmo após o scroll automático até o último evento.
+
+### 📊 Métricas de Código
+- **Total**: **10.240 linhas** de código em **57 arquivos-fonte** (`19` `.vue` · `12` `.ts` · `10` `.cs` · `8` `.rs` · `8` `.sql`).
+
 ## [3.1.7] - 22/12/2026
 
 ### Adicionado

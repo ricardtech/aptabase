@@ -166,14 +166,14 @@ useAutoRefresh(load, 60_000)
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="sticky top-0 z-20 flex flex-wrap items-start justify-between gap-4 bg-background/95 backdrop-blur py-3 border-b border-border/50">
       <div>
         <h1 class="text-2xl font-bold tracking-tight">Linha do Tempo da Sessão</h1>
         <p class="text-sm text-muted-foreground mt-0.5">{{ resolvedUserName }}</p>
       </div>
       <button
         @click="router.back()"
-        class="inline-flex items-center gap-2 rounded-lg border border-border bg-card hover:bg-secondary px-3.5 py-2 text-sm font-medium"
+        class="inline-flex items-center gap-2 rounded-lg border border-border bg-card hover:bg-secondary px-3.5 py-2 text-sm font-medium shrink-0"
       >
         <ArrowLeft class="w-4 h-4" /> Voltar
       </button>
